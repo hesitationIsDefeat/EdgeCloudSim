@@ -183,4 +183,24 @@ public abstract class NetworkModel {
 			return 0;
 		return (dataSizeKB * 8) / bandwidthKbps; // KB -> Kb, Kb / Kbps = seconds
 	}
+
+	/** Returned by {@link #getUavRelayDelay(int, int, double)} when two UAVs cannot reach each other. */
+	public static final double NO_LINK = -1.0;
+
+	/**
+	 * ONAT: the delay to move dataSizeKB of data from one UAV to another right now, for the
+	 * callers that need the link between two particular UAVs: unlike getInterLayerDelay() it may depend on where the two
+	 * UAVs are and on how busy they are, and it may refuse - two UAVs out of each other's
+	 * service radius have no link. A model that books the transfer on the link does so here, so a
+	 * caller asks once per real transfer. This default is the flat inter-UAV link of
+	 * getInterLayerDelay(): every pair of UAVs reaches each other.
+	 *
+	 * @param sourceHostId host id of the UAV that holds the data
+	 * @param destHostId host id of the UAV that needs it
+	 * @param dataSizeKB amount of data to move, in KB
+	 * @return the delay in seconds, or {@link #NO_LINK} if the two UAVs cannot reach each other
+	 */
+	public double getUavRelayDelay(int sourceHostId, int destHostId, double dataSizeKB) {
+		return getInterLayerDelay(dataSizeKB, edu.boun.edgecloudsim.core.SimSettings.getInstance().getUavBandwidth());
+	}
 }

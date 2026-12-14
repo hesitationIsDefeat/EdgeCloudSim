@@ -295,6 +295,13 @@ public class SimSettings {
 	 * id i. -1 for a host that declares no VM. */
 	private List<Integer> edgeHostVmRam = null;
 
+	// ONAT: UAV link congestion (see UAVNetworkModel), all defaulted to "off" so a scenario that
+	// does not set network_congestion is unaffected.
+	private boolean NETWORK_CONGESTION = false;
+	private double LINK_LOAD_WINDOW = 5.0;
+	private double LINK_LOSS_MAX = 0.5;
+	private double LINK_LOSS_EXPONENT = 2.0;
+
     /** ONAT:
      * Event tag for edge server movement. */
     public static final int EDGE_SERVER_MOVE = 9001;
@@ -440,6 +447,21 @@ public class SimSettings {
 			SERVICE_DEMAND_WINDOW = Double.parseDouble(prop.getProperty("service_demand_window", "60").trim()); //seconds
 			SERVICE_DEMAND_LOOKAHEAD = Double.parseDouble(prop.getProperty("service_demand_lookahead", "0").trim()); //seconds
 
+			// ONAT: UAV link congestion - see getNetworkCongestion() and UAVNetworkModel
+			String congestionMode = prop.getProperty("network_congestion", "OFF").trim().toUpperCase();
+			if (!congestionMode.equals("OFF") && !congestionMode.equals("LOSS_PENALTY"))
+				throw new IllegalArgumentException("network_congestion must be OFF or LOSS_PENALTY, got '" + congestionMode + "'");
+			NETWORK_CONGESTION = congestionMode.equals("LOSS_PENALTY");
+			LINK_LOAD_WINDOW = Double.parseDouble(prop.getProperty("link_load_window", "5").trim()); //seconds
+			LINK_LOSS_MAX = Double.parseDouble(prop.getProperty("link_loss_max", "0.5").trim());
+			LINK_LOSS_EXPONENT = Double.parseDouble(prop.getProperty("link_loss_exponent", "2").trim());
+			if (LINK_LOAD_WINDOW <= 0)
+				throw new IllegalArgumentException("link_load_window must be positive, got " + LINK_LOAD_WINDOW);
+			if (LINK_LOSS_MAX < 0 || LINK_LOSS_MAX >= 1)
+				throw new IllegalArgumentException("link_loss_max must be in [0, 1), got " + LINK_LOSS_MAX);
+			if (LINK_LOSS_EXPONENT <= 0)
+				throw new IllegalArgumentException("link_loss_exponent must be positive, got " + LINK_LOSS_EXPONENT);
+
 			NORTHERN_BOUND = Double.parseDouble(prop.getProperty("northern_bound", "0"));
 			SOUTHERN_BOUND = Double.parseDouble(prop.getProperty("southern_bound", "0"));
 			EASTERN_BOUND = Double.parseDouble(prop.getProperty("eastern_bound", "0"));
@@ -475,6 +497,31 @@ public class SimSettings {
 		parseEdgeDevicesXML(edgeDevicesFile);
 
 		return result;
+	}
+
+	/** ONAT: true if the UAV links (user-UAV and UAV-UAV) slow down when they are busy, see
+	 * UAVNetworkModel (default_config.properties' network_congestion=LOSS_PENALTY). */
+	public boolean getNetworkCongestion()
+	{
+		return NETWORK_CONGESTION;
+	}
+
+	/** ONAT: seconds of history over which a UAV link's load (busy fraction) is measured. */
+	public double getLinkLoadWindow()
+	{
+		return LINK_LOAD_WINDOW;
+	}
+
+	/** ONAT: the packet loss probability of a link that is busy all the time, in [0, 1). */
+	public double getLinkLossMax()
+	{
+		return LINK_LOSS_MAX;
+	}
+
+	/** ONAT: how fast the loss probability grows with the link's load: lossMax * load^exponent. */
+	public double getLinkLossExponent()
+	{
+		return LINK_LOSS_EXPONENT;
 	}
 
 	/**
