@@ -68,6 +68,9 @@ public class SimSettings {
 	private double WARM_UP_PERIOD;
 	private double INTERVAL_TO_GET_VM_LOAD_LOG;
 	private double INTERVAL_TO_GET_LOCATION_LOG;
+	// ONAT: how often the UAV positions are logged - defaults to INTERVAL_TO_GET_LOCATION_LOG
+	// (the users' interval), see uav_location_check_interval
+	private double INTERVAL_TO_GET_UAV_LOCATION_LOG;
 	private double INTERVAL_TO_GET_AP_DELAY_LOG;
 	
 	// Logging configuration parameters
@@ -295,6 +298,30 @@ public class SimSettings {
 	 * id i. -1 for a host that declares no VM. */
 	private List<Integer> edgeHostVmRam = null;
 
+	/** ONAT: the UAV role a host plays (edge_devices.xml's optional &lt;role&gt; tag on a &lt;host&gt;:
+	 * {@link #UAV_ROLE_SEARCHER} or {@link #UAV_ROLE_WORKER}), in the same global host ordering as
+	 * edgeHostServiceCapability. A host without the tag is a worker, the only role there was
+	 * before searchers existed. */
+	private List<String> edgeHostRole = null;
+	/** ONAT: the optional whole-number UAV properties of a host (edge_devices.xml's &lt;speed&gt; m/s,
+	 * &lt;service_radius&gt; m, &lt;communication_radius&gt; m, &lt;sensing_radius&gt; m and &lt;altitude&gt; m
+	 * tags on a &lt;host&gt;, see {@link #HOST_INTEGER_TAGS}): tag name -> value per host, in the same global
+	 * host ordering as edgeHostServiceCapability. 0 = not set: the UAV keeps its default (see UAV). */
+	private Map<String, List<Integer>> edgeHostIntegerTags = new HashMap<String, List<Integer>>();
+	private static final List<String> HOST_INTEGER_TAGS =
+			List.of("speed", "service_radius", "communication_radius", "sensing_radius", "altitude");
+
+	/** ONAT: a UAV that serves the users' tasks (the default role). */
+	public static final String UAV_ROLE_WORKER = "WORKER";
+	/** ONAT: a UAV that only searches for events and informs the other UAVs about them: it runs no
+	 * services and serves no users (see mobility/uav/SearcherUAVMobility). */
+	public static final String UAV_ROLE_SEARCHER = "SEARCHER";
+
+	// ONAT: the searcher UAVs' grid (see SearcherUAVMobility): the number of equal cells the map is
+	// divided into, one searcher per cell, and how far from the shared borders a searcher stays (m)
+	private int SEARCHER_GRID_CELLS = 4;
+	private double SEARCHER_BORDER_MARGIN = 10.0;
+
 	// ONAT: UAV link congestion (see UAVNetworkModel), all defaulted to "off" so a scenario that
 	// does not set network_congestion is unaffected.
 	private boolean NETWORK_CONGESTION = false;
@@ -364,6 +391,7 @@ public class SimSettings {
 			WARM_UP_PERIOD = (double)60 * Double.parseDouble(prop.getProperty("warm_up_period")); //seconds
 			INTERVAL_TO_GET_VM_LOAD_LOG = (double)60 * Double.parseDouble(prop.getProperty("vm_load_check_interval")); //seconds
 			INTERVAL_TO_GET_LOCATION_LOG = (double)60 * Double.parseDouble(prop.getProperty("location_check_interval")); //seconds
+			INTERVAL_TO_GET_UAV_LOCATION_LOG = (double)60 * Double.parseDouble(prop.getProperty("uav_location_check_interval", prop.getProperty("location_check_interval"))); //seconds
 			INTERVAL_TO_GET_AP_DELAY_LOG = (double)60 * Double.parseDouble(prop.getProperty("ap_delay_check_interval", "0")); //seconds		
 			FILE_LOG_ENABLED = Boolean.parseBoolean(prop.getProperty("file_log_enabled"));
 			DEEP_FILE_LOG_ENABLED = Boolean.parseBoolean(prop.getProperty("deep_file_log_enabled"));
@@ -446,6 +474,12 @@ public class SimSettings {
 			EVENT_GATHER_SPEED = Double.parseDouble(prop.getProperty("event_gather_speed", "5.0").trim()); //m/s
 			SERVICE_DEMAND_WINDOW = Double.parseDouble(prop.getProperty("service_demand_window", "60").trim()); //seconds
 			SERVICE_DEMAND_LOOKAHEAD = Double.parseDouble(prop.getProperty("service_demand_lookahead", "0").trim()); //seconds
+
+			// ONAT: searcher UAVs' grid (tutorial20+) - see SearcherUAVMobility
+			SEARCHER_GRID_CELLS = Integer.parseInt(prop.getProperty("searcher_grid_cells", "4").trim());
+			SEARCHER_BORDER_MARGIN = Double.parseDouble(prop.getProperty("searcher_border_margin", "10").trim()); //meters
+			if (SEARCHER_BORDER_MARGIN < 0)
+				throw new IllegalArgumentException("searcher_border_margin must not be negative, got " + SEARCHER_BORDER_MARGIN);
 
 			// ONAT: UAV link congestion - see getNetworkCongestion() and UAVNetworkModel
 			String congestionMode = prop.getProperty("network_congestion", "OFF").trim().toUpperCase();
@@ -562,6 +596,16 @@ public class SimSettings {
 	public double getLocationLogInterval()
 	{
 		return INTERVAL_TO_GET_LOCATION_LOG; 
+	}
+
+	/**
+	 * ONAT: returns the UAV position log collection interval (in seconds unit) - the
+	 * uav_location_check_interval of the properties file, or the users' location_check_interval
+	 * when that is not set. 0 disables the UAV position log.
+	 */
+	public double getUavLocationLogInterval()
+	{
+		return INTERVAL_TO_GET_UAV_LOCATION_LOG;
 	}
 
 	/**
@@ -893,6 +937,20 @@ public class SimSettings {
     public double getCentralizedControllerInterval()
     {
         return CENTRALIZED_CONTROLLER_INTERVAL;
+    }
+
+    /** ONAT: the number of equal cells the map is divided into for the searcher UAVs, one searcher
+     * per cell (searcher_grid_cells, default 4) - see mobility/uav/SearcherUAVMobility. */
+    public int getSearcherGridCells()
+    {
+        return SEARCHER_GRID_CELLS;
+    }
+
+    /** ONAT: how far (m) from the borders shared with the neighbouring cells a searcher UAV keeps
+     * its circle (searcher_border_margin, default 10). */
+    public double getSearcherBorderMargin()
+    {
+        return SEARCHER_BORDER_MARGIN;
     }
 
     /**
@@ -1347,6 +1405,56 @@ public class SimSettings {
 	}
 
 	/**
+	 * ONAT: the role (UAV_ROLE_WORKER or UAV_ROLE_SEARCHER) of the edge host with the given id, as
+	 * declared by edge_devices.xml's &lt;role&gt; tag, in the same global host ordering as
+	 * getHostServiceCapability(). A host without the tag, or an unknown one, is a worker.
+	 */
+	public String getHostRole(int hostId) {
+		if (edgeHostRole == null || hostId < 0 || hostId >= edgeHostRole.size())
+			return UAV_ROLE_WORKER;
+		return edgeHostRole.get(hostId);
+	}
+
+	/**
+	 * ONAT: the value of an optional whole-number tag (one of HOST_INTEGER_TAGS) of the edge host with
+	 * the given id (same ordering as getHostServiceCapability()), or 0 when the host sets none.
+	 */
+	private int getHostInteger(String tag, int hostId) {
+		List<Integer> values = edgeHostIntegerTags.get(tag);
+		if (values == null || hostId < 0 || hostId >= values.size())
+			return 0;
+		return values.get(hostId);
+	}
+
+	/** ONAT: the speed (m/s) edge_devices.xml's &lt;speed&gt; tag gives the UAV of this host, 0 if none (the UAV keeps its default). */
+	public int getHostSpeed(int hostId) {
+		return getHostInteger("speed", hostId);
+	}
+
+	/** ONAT: the service radius (m) - how far the UAV reaches a user - of edge_devices.xml's &lt;service_radius&gt; tag, 0 if none. */
+	public int getHostServiceRadius(int hostId) {
+		return getHostInteger("service_radius", hostId);
+	}
+
+	/** ONAT: the communication radius (m) - how far the UAV reaches another UAV - of edge_devices.xml's
+	 * &lt;communication_radius&gt; tag, 0 if none (the UAV then communicates as far as it serves users). */
+	public int getHostCommunicationRadius(int hostId) {
+		return getHostInteger("communication_radius", hostId);
+	}
+
+	/** ONAT: the sensing radius (m) - how far the UAV detects events - of edge_devices.xml's
+	 * &lt;sensing_radius&gt; tag, 0 if none (the UAV senses nothing). */
+	public int getHostSensingRadius(int hostId) {
+		return getHostInteger("sensing_radius", hostId);
+	}
+
+	/** ONAT: the flight altitude (m) of edge_devices.xml's &lt;altitude&gt; tag, 0 if none. Informational:
+	 * every radius is a distance on the map, so the altitude takes part in no distance. */
+	public int getHostAltitude(int hostId) {
+		return getHostInteger("altitude", hostId);
+	}
+
+	/**
 	 * ONAT: the RAM (MB) a task of this type holds on a UAV while it is queued or running
 	 * there, before any partition scaling (see Task.getQueueRam()). 0 when the app doesn't
 	 * set queue_ram.
@@ -1505,6 +1613,26 @@ public class SimSettings {
 		}
 
 		return result;
+	}
+
+	/**
+	 * ONAT: reads an optional whole-number host tag that must be above 0 (a UAV's speed, radius or
+	 * altitude), 0 when the tag is absent.
+	 *
+	 * @throws IllegalArgumentException (naming the host) if the tag is not a whole number above 0
+	 */
+	private int parsePositiveHostInteger(Element hostElement, String key, int hostId) {
+		if (!checkElement(hostElement, key))
+			return 0;
+		String text = hostElement.getElementsByTagName(key).item(0).getTextContent().trim();
+		try {
+			int value = Integer.parseInt(text);
+			if (value > 0)
+				return value;
+		} catch (NumberFormatException e) {
+			// reported below
+		}
+		throw new IllegalArgumentException("Host " + hostId + " of edge_devices.xml has " + key + " '" + text + "' (a whole number above 0 is required)");
 	}
 
 	/**
@@ -1935,6 +2063,10 @@ public class SimSettings {
 
 			edgeHostServiceCapability = new ArrayList<int[]>();
 			edgeHostVmRam = new ArrayList<Integer>();
+			edgeHostRole = new ArrayList<String>();
+			edgeHostIntegerTags = new HashMap<String, List<Integer>>();
+			for (String tag : HOST_INTEGER_TAGS)
+				edgeHostIntegerTags.put(tag, new ArrayList<Integer>());
 
 			NodeList datacenterList = edgeDevicesDoc.getElementsByTagName("datacenter");
 			for (int i = 0; i < datacenterList.getLength(); i++) {
@@ -1989,6 +2121,18 @@ public class SimSettings {
 					}
 					edgeHostServiceCapability.add(serviceCapability);
 
+					// ONAT: optional UAV role and whole-number properties (speed, radii, altitude) of this
+					// host's UAV. A host without them is a worker with the UAV's defaults.
+					String role = UAV_ROLE_WORKER;
+					if(checkElement(hostElement, "role")) {
+						role = hostElement.getElementsByTagName("role").item(0).getTextContent().trim().toUpperCase();
+						if (!role.equals(UAV_ROLE_WORKER) && !role.equals(UAV_ROLE_SEARCHER))
+							throw new IllegalArgumentException("Host " + (NUM_OF_EDGE_HOSTS - 1) + " of edge_devices.xml has role '" + role
+									+ "' (supported: " + UAV_ROLE_WORKER + ", " + UAV_ROLE_SEARCHER + ")");
+					}
+					edgeHostRole.add(role);
+					for (String tag : HOST_INTEGER_TAGS)
+						edgeHostIntegerTags.get(tag).add(parsePositiveHostInteger(hostElement, tag, NUM_OF_EDGE_HOSTS - 1));
 					// ONAT: the RAM of this host's VM (its first <VM>, see UAV.getVm()) is what
 					// every UAV RAM check uses - never the host's own <ram> - so it is recorded
 					// per host here, -1 if the host declares no VM

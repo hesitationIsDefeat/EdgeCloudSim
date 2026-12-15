@@ -29,6 +29,8 @@ import edu.boun.edgecloudsim.utils.SimLogger;
  *   each other) - contiguous blocks would leave a service available in one map corner only.</li>
  *   <li>{@link #ALL}: every UAV hosts every service.</li>
  * </ul>
+ * Searcher UAVs (see {@link UAV#isSearcher()}) host no service under any policy; the services are
+ * placed on the other UAVs alone (the i-th of them hosts service i % numOfServices under SINGLE).
  * A "service" is a distinct applications.xml service_index. The services are read from
  * {@link SimSettings} so that service attributes added to applications.xml later on
  * (priority, popularity, ...) can be consumed by new policies without changing
@@ -73,9 +75,10 @@ public class ServicePlacementPolicy {
     public int[][] place(int numOfUAVs) {
         int[] services = getServices();
 
-        if (SINGLE.equals(policyName) && numOfUAVs < services.length) {
+        int numOfWorkers = countWorkers(numOfUAVs);
+        if (SINGLE.equals(policyName) && numOfWorkers < services.length) {
             SimLogger.printLine("WARNING: " + SINGLE + " service placement has fewer UAVs ("
-                    + numOfUAVs + ") than services (" + services.length + ") - some services run on no UAV");
+                    + numOfWorkers + ") than services (" + services.length + ") - some services run on no UAV");
         }
 
         int[][] placement = computePlacement(numOfUAVs, services);
@@ -94,18 +97,33 @@ public class ServicePlacementPolicy {
         checkFitsInRam(computePlacement(numOfUAVs, getServices()));
     }
 
+    /** A searcher UAV hosts no service (see {@link UAV#isSearcher()}), so no placement involves it. */
+    private static boolean isSearcher(int uav) {
+        return SimSettings.UAV_ROLE_SEARCHER.equals(SimSettings.getInstance().getHostRole(uav));
+    }
+
+    private static int countWorkers(int numOfUAVs) {
+        int numOfWorkers = 0;
+        for (int uav = 0; uav < numOfUAVs; uav++) {
+            if (!isSearcher(uav)) numOfWorkers++;
+        }
+        return numOfWorkers;
+    }
+
     private int[][] computePlacement(int numOfUAVs, int[] services) {
         int[][] placement = new int[numOfUAVs][];
 
         switch (policyName) {
             case SINGLE -> {
+                // The services are dealt out over the UAVs that host any (all of them unless some are searchers)
+                int worker = 0;
                 for (int uav = 0; uav < numOfUAVs; uav++) {
-                    placement[uav] = new int[]{services[uav % services.length]};
+                    placement[uav] = isSearcher(uav) ? new int[0] : new int[]{services[worker++ % services.length]};
                 }
             }
             case ALL -> {
                 for (int uav = 0; uav < numOfUAVs; uav++) {
-                    placement[uav] = services.clone();
+                    placement[uav] = isSearcher(uav) ? new int[0] : services.clone();
                 }
             }
             default -> throw new IllegalStateException("Unhandled service placement policy: " + policyName);
@@ -120,10 +138,12 @@ public class ServicePlacementPolicy {
      * placement that needs more than that VM has is not a placement. It is an error rather than
      * being trimmed to what fits: a UAV left with no service would have an empty capability
      * list, which means UNRESTRICTED (see {@link UAV#canServeTaskType(int)}), i.e. the opposite.
+     * A searcher has no services to fit.
      */
     private void checkFitsInRam(int[][] placement) {
         SimSettings settings = SimSettings.getInstance();
         for (int uav = 0; uav < placement.length; uav++) {
+            if (isSearcher(uav)) continue;
             int vmRam = settings.getVmRamOfEdgeHost(uav);
             double neededRam = settings.getServicesRam(placement[uav]);
             if (vmRam >= 0 && neededRam > vmRam) {

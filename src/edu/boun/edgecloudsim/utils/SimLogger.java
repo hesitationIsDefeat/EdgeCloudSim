@@ -801,7 +801,7 @@ public class SimLogger {
 	 * @param y current Y position of the UAV
 	 */
 	public void addUavLocationLog(double time, int uavId, int x, int y) {
-		if(fileLogEnabled && SimSettings.getInstance().getLocationLogInterval() != 0)
+		if(fileLogEnabled && SimSettings.getInstance().getUavLocationLogInterval() != 0)
 			uavLocationList.add(time + SimSettings.DELIMITER + uavId + SimSettings.DELIMITER + x + SimSettings.DELIMITER + y);
 	}
 

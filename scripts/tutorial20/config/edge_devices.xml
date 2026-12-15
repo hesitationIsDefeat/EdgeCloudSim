@@ -1,0 +1,381 @@
+<?xml version="1.0"?>
+<edge_devices>
+    <!-- ONAT: tutorial20's swarm: 16 UAVs, 4 datacenters (one per map quadrant, listed top-left,
+         top-right, bottom-left, bottom-right) with 4 UAVs each. Every UAV is a host with one VM; a
+         datacenter's <location> is where its UAVs start (the workers within 100 m of it).
+         UAVs are numbered in the order they appear below, so the searchers are UAV0, UAV4, UAV8 and
+         UAV12. Optional <host> tags used here (whole numbers above 0):
+           <role>          SEARCHER or WORKER (the default). A SEARCHER only looks for events and informs the
+                           other UAVs about them: it hosts no service and serves no user. There must be one
+                           searcher in each cell of the grid (searcher_grid_cells in default_config.properties,
+                           4 = the quadrants); the cell of a searcher is the one its datacenter is in.
+           <speed>         the UAV's speed in m/s (default 15). All searchers must have the same one.
+           <service_radius> m: how far the UAV reaches a USER (default 100).
+           <communication_radius> m: how far the UAV reaches another UAV (default: the service radius). A link
+                           between two UAVs is as long as the longer one of their two. All searchers must
+                           have the same one - the searchers' circles are sized so that neighbours stay within it.
+           <sensing_radius> m: how far the UAV detects events (default 0: it senses nothing). Events are not
+                           in the simulation yet, so it is only used by the plots.
+           <altitude>      m: the height the UAV flies at (informational). Every radius above is a distance on
+                           the map (a ground distance), so the altitude takes part in no distance.
+         WORKERS (3 per datacenter, the "computer" UAVs) carry a Jetson Orin NX 16GB: 8 cores, 5000 MIPS per
+         core, 16 GB RAM; their VM has 1 core, 2500 MIPS and 8000 MB. They fly at 50 m, at the default speed
+         and reach users up to 120 m.
+         SEARCHERS (1 per datacenter) carry a weaker Jetson Orin Nano 8GB: 6 cores, 3750 MIPS per core
+         (the Nano's clock is 3/4 of the NX's), 8 GB RAM; their VM has 1 core, 1875 MIPS and 4000 MB -
+         but they fly higher (100 m) and twice as fast (30 m/s), sense events up to 70 m and communicate
+         with the other searchers and the workers up to 300 m.
+         No host declares a service_capability: which of applications.xml's 4 services (see their
+         service_index) each worker hosts is decided by the service placement policy of
+         default_config.properties' service_placement_policies (see ServicePlacementPolicy), which
+         overrides any service_capability tag in this file. Searchers host none. A task can be rejected
+         (REJECTED_DUE_TO_VM_CAPACITY) if no worker hosting its service is within its service radius or
+         every such worker is already at capacity. -->
+    <datacenter arch="ARM" os="Linux" vmm="KVM">
+        <costPerBw>0.5</costPerBw>
+        <costPerSec>15.0</costPerSec>
+        <costPerMem>0.2</costPerMem>
+        <costPerStorage>0.1</costPerStorage>
+
+        <location>
+            <x_pos>250</x_pos>
+            <y_pos>750</y_pos>
+            <wlan_id>0</wlan_id>
+            <attractiveness>0</attractiveness>
+        </location>
+
+        <hosts>
+            <host>
+                <role>SEARCHER</role>
+                <speed>30</speed>
+                <communication_radius>300</communication_radius>
+                <sensing_radius>70</sensing_radius>
+                <altitude>100</altitude>
+                <core>6</core>
+                <mips>3750</mips>
+                <ram>8192</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>1875</mips>
+                        <ram>4000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+        </hosts>
+    </datacenter>
+
+    <datacenter arch="ARM" os="Linux" vmm="KVM">
+        <costPerBw>0.5</costPerBw>
+        <costPerSec>15.0</costPerSec>
+        <costPerMem>0.2</costPerMem>
+        <costPerStorage>0.1</costPerStorage>
+
+        <location>
+            <x_pos>750</x_pos>
+            <y_pos>750</y_pos>
+            <wlan_id>0</wlan_id>
+            <attractiveness>0</attractiveness>
+        </location>
+
+        <hosts>
+            <host>
+                <role>SEARCHER</role>
+                <speed>30</speed>
+                <communication_radius>300</communication_radius>
+                <sensing_radius>70</sensing_radius>
+                <altitude>100</altitude>
+                <core>6</core>
+                <mips>3750</mips>
+                <ram>8192</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>1875</mips>
+                        <ram>4000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+        </hosts>
+    </datacenter>
+
+    <datacenter arch="ARM" os="Linux" vmm="KVM">
+        <costPerBw>0.5</costPerBw>
+        <costPerSec>15.0</costPerSec>
+        <costPerMem>0.2</costPerMem>
+        <costPerStorage>0.1</costPerStorage>
+
+        <location>
+            <x_pos>250</x_pos>
+            <y_pos>250</y_pos>
+            <wlan_id>0</wlan_id>
+            <attractiveness>0</attractiveness>
+        </location>
+
+        <hosts>
+            <host>
+                <role>SEARCHER</role>
+                <speed>30</speed>
+                <communication_radius>300</communication_radius>
+                <sensing_radius>70</sensing_radius>
+                <altitude>100</altitude>
+                <core>6</core>
+                <mips>3750</mips>
+                <ram>8192</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>1875</mips>
+                        <ram>4000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+        </hosts>
+    </datacenter>
+
+    <datacenter arch="ARM" os="Linux" vmm="KVM">
+        <costPerBw>0.5</costPerBw>
+        <costPerSec>15.0</costPerSec>
+        <costPerMem>0.2</costPerMem>
+        <costPerStorage>0.1</costPerStorage>
+
+        <location>
+            <x_pos>750</x_pos>
+            <y_pos>250</y_pos>
+            <wlan_id>0</wlan_id>
+            <attractiveness>0</attractiveness>
+        </location>
+
+        <hosts>
+            <host>
+                <role>SEARCHER</role>
+                <speed>30</speed>
+                <communication_radius>300</communication_radius>
+                <sensing_radius>70</sensing_radius>
+                <altitude>100</altitude>
+                <core>6</core>
+                <mips>3750</mips>
+                <ram>8192</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>1875</mips>
+                        <ram>4000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+
+            <host>
+                <altitude>50</altitude>
+                <service_radius>120</service_radius>
+                <core>8</core>
+                <mips>5000</mips>
+                <ram>16384</ram>
+                <storage>128000</storage>
+                <VMs>
+                    <VM vmm="KVM">
+                        <core>1</core>
+                        <mips>2500</mips>
+                        <ram>8000</ram>
+                        <storage>40000</storage>
+                    </VM>
+                </VMs>
+            </host>
+        </hosts>
+    </datacenter>
+</edge_devices>

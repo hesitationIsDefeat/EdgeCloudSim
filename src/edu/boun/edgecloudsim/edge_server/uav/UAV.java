@@ -22,7 +22,28 @@ public class UAV extends EdgeHost {
     private int speed; // m/s
     private double maxMoveDistance; // m
     // ONAT: Assumed to be at least 125
+    // ONAT: The default service radius, and the one of every UAV whose host does not declare its own
+    // <service_radius> in edge_devices.xml - read it per UAV with getServiceRadius().
     public static int SERVICE_RADIUS = 100; // m
+    // ONAT: The default speed (m/s) of a UAV whose host does not declare its own <speed>
+    public static final int DEFAULT_SPEED = 15;
+
+    // ONAT: this UAV's own service radius (m): the distance up to which it reaches a user -
+    // edge_devices.xml's <service_radius> of its host, SERVICE_RADIUS when there is none
+    private final int serviceRadius;
+    // ONAT: the distance (m) up to which it reaches another UAV - <communication_radius>, the service
+    // radius when there is none (so a file that sets only <service_radius> behaves as before)
+    private final int communicationRadius;
+    // ONAT: the distance (m) up to which it detects events - <sensing_radius>, 0 (nothing) when there is none
+    private final int sensingRadius;
+    // ONAT: the altitude (m) it flies at - <altitude>, 0 when there is none. Informational: every radius
+    // above is a distance on the map, so no distance of the simulation takes the altitude into account.
+    private final int altitude;
+
+    // ONAT: what this UAV does (edge_devices.xml's <role> of its host, see SimSettings.UAV_ROLE_*).
+    // A searcher only looks for events and informs the other UAVs about them: it hosts no
+    // services and serves no users.
+    private final String role;
 
     // ONAT: service-capability restriction - the list of app service_index values (see
     // SimSettings.getTaskServiceIndex()) this UAV is allowed to run. Either read from
@@ -73,18 +94,31 @@ public class UAV extends EdgeHost {
      */
     public UAV(int id, RamProvisioner ramProvisioner, BwProvisioner bwProvisioner, long storage, List<? extends Pe> peList, VmScheduler vmScheduler, int[] serviceCapability) {
         super(id, ramProvisioner, bwProvisioner, storage, peList, vmScheduler);
-        this.mobilityInterval = SimSettings.getInstance().getUavMobilityInterval();
-        this.speed = 15;
+        SimSettings settings = SimSettings.getInstance();
+        this.mobilityInterval = settings.getUavMobilityInterval();
+        // ONAT: speed, service radius and role come from this UAV's host in edge_devices.xml (looked
+        // up by host id, like the service capability above) and default to what every UAV used to have
+        int hostSpeed = settings.getHostSpeed(id);
+        this.speed = hostSpeed > 0 ? hostSpeed : DEFAULT_SPEED;
+        int hostServiceRadius = settings.getHostServiceRadius(id);
+        this.serviceRadius = hostServiceRadius > 0 ? hostServiceRadius : SERVICE_RADIUS;
+        int hostCommunicationRadius = settings.getHostCommunicationRadius(id);
+        this.communicationRadius = hostCommunicationRadius > 0 ? hostCommunicationRadius : this.serviceRadius;
+        this.sensingRadius = settings.getHostSensingRadius(id);
+        this.altitude = settings.getHostAltitude(id);
+        this.role = settings.getHostRole(id);
         this.maxMoveDistance = this.speed * mobilityInterval;
         this.serviceCapability = serviceCapability;
 
-        this.serviceRam = SimSettings.getInstance().getServicesRam(serviceCapability);
+        // ONAT: a searcher hosts no service, so it is charged no service RAM (note that an empty
+        // capability list would otherwise mean "every service")
+        this.serviceRam = isSearcher() ? 0.0 : settings.getServicesRam(serviceCapability);
 
         // ONAT: the UAV is built before its VM exists, so the RAM the services must fit in is
         // the one the VM is declared with in edge_devices.xml (the same value the VM is then
         // created with, see getFreeRam()) - never the host's own RAM. Unknown (-1) when the
         // host declares no VM, which getVm() reports on its own.
-        int vmRam = SimSettings.getInstance().getVmRamOfEdgeHost(id);
+        int vmRam = settings.getVmRamOfEdgeHost(id);
         if (vmRam >= 0 && this.serviceRam > vmRam) {
             throw new IllegalArgumentException(String.format(
                     "UAV (Host ID: %d) runs a VM with %d MB of RAM but the services it hosts (%s) need %.1f MB (service_ram in applications.xml)",
@@ -106,17 +140,44 @@ public class UAV extends EdgeHost {
         return this.mobilityInterval;
     }
 
+    /** @return the distance (m) up to which this UAV reaches a user */
+    public int getServiceRadius() {
+        return this.serviceRadius;
+    }
+
+    /** @return the distance (m) up to which this UAV reaches another UAV */
+    public int getCommunicationRadius() {
+        return this.communicationRadius;
+    }
+
+    /** @return the distance (m) up to which this UAV detects events, 0 if it cannot */
+    public int getSensingRadius() {
+        return this.sensingRadius;
+    }
+
+    /** @return the altitude (m) this UAV flies at (informational, see the field), 0 if not declared */
+    public int getAltitude() {
+        return this.altitude;
+    }
+
+    /** @return true if this UAV only searches for events (see SimSettings.UAV_ROLE_SEARCHER) and serves no user */
+    public boolean isSearcher() {
+        return SimSettings.UAV_ROLE_SEARCHER.equals(this.role);
+    }
+
     public boolean isUserInRange(Location userLocation) {
-        return SimUtils.getEuclideanDistance(this.getLocation(), userLocation) <= SERVICE_RADIUS;
+        return SimUtils.getEuclideanDistance(this.getLocation(), userLocation) <= this.serviceRadius;
     }
 
     /**
      * @param taskServiceIndex the service_index (see SimSettings.getTaskServiceIndex())
      *                         of the app a candidate task belongs to
      * @return true if this UAV is allowed to run that app - always true when
-     * unrestricted (no service_capability declared for this host in edge_devices.xml)
+     * unrestricted (no service_capability declared for this host in edge_devices.xml),
+     * never for a searcher
      */
     public boolean canServeTaskType(int taskServiceIndex) {
+        if (isSearcher()) return false;
         if (serviceCapability == null || serviceCapability.length == 0) return true;
         for (int supported : serviceCapability) {
             if (supported == taskServiceIndex) return true;

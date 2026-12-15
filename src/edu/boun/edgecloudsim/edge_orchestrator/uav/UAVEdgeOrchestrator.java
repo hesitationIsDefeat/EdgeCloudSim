@@ -65,12 +65,13 @@ public class UAVEdgeOrchestrator extends EdgeOrchestrator
             // service_index in applications.xml - see UAV.canServeTaskType()). An
             // unrestricted UAV (no service_capability declared) can run any app, so
             // this never rejects anything for scenarios that don't use the feature.
+            // A searcher UAV hosts no service, so it is skipped here too.
             int serviceIndex = SimSettings.getInstance().getTaskServiceIndex(task.getTaskType());
             if (!uav.canServeTaskType(serviceIndex)) continue;
 
             // ONAT: Check if the user is in the service range of the UAV
             double distance = SimUtils.getEuclideanDistance(senderLocation, uav.getLocation());
-            if (distance > UAV.SERVICE_RADIUS) continue;
+            if (distance > uav.getServiceRadius()) continue;
 
             // ONAT: Skip UAVs whose VM allocation failed at startup (see UAV.getVm())
             // instead of crashing with a NullPointerException below.

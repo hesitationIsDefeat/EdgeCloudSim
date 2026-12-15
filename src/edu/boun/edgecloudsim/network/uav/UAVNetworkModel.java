@@ -23,7 +23,7 @@ import java.util.Map;
  *   <li>Payload: an upload carries the task's own input size and a download its own output
  *   size (what the task was really generated with), not the application's mean sizes.</li>
  *   <li>Bandwidth: derived from the device's and the UAV's positions at the moment of the
- *   transfer (see {@link #getBandwidthAtDistance(double)}).</li>
+ *   transfer (see {@link #getBandwidthAtDistance(double, int, int)}).</li>
  *   <li>Contention: every UAV has ONE radio, a first-come-first-served link shared by all its
  *   traffic - the users' and the other UAVs' (see {@link #getUavRelayDelay}). A transfer
  *   waits behind the transfers that were actually started on that radio and are still in
@@ -69,13 +69,9 @@ public class UAVNetworkModel extends NetworkModel {
         bookedTransfers.clear();
     }
 
-    private int getBandwidthAtDistance(double distance) {
-        return getBandwidthAtDistance(distance, MAX_WLAN_BANDWIDTH);
-    }
-
     /** The bandwidth (Kbps) of a link of the given maximum at the given distance - the same fall-off for both link types. */
-    private int getBandwidthAtDistance(double distance, int maxBandwidth) {
-        if (distance > UAV.SERVICE_RADIUS) {
+    private int getBandwidthAtDistance(double distance, int maxBandwidth, int range) {
+        if (distance > range) {
             return 0; // Out of range cutoff
         }
         
@@ -101,9 +97,9 @@ public class UAVNetworkModel extends NetworkModel {
     }
 
     /**
-     * Finds the UAV physically closest to the given location, regardless of
-     * SERVICE_RADIUS or current load. Used as a stand-in for "the UAV this device's
-     * radio would associate with" when the orchestrator hasn't chosen a target VM yet
+     * Finds the UAV physically closest to the given location that serves users (a searcher UAV
+     * does not), regardless of its service radius or current load. Used as a stand-in for "the UAV
+     * this device's radio would associate with" when the orchestrator hasn't chosen a target VM yet
      * (see getUploadDelay) - association is driven by proximity, not by the
      * orchestrator's load-balancing decision, so this is independent of (and doesn't
      * duplicate) EdgeOrchestrator VM-selection policies.
@@ -113,7 +109,7 @@ public class UAVNetworkModel extends NetworkModel {
         double minDistance = Double.MAX_VALUE;
         for (Datacenter dc : SimManager.getInstance().getEdgeServerManager().getDatacenterList()) {
             for (Host h : dc.getHostList()) {
-                if (h instanceof UAV uav) {
+                if (h instanceof UAV uav && !uav.isSearcher()) {
                     double distance = SimUtils.getEuclideanDistance(location, uav.getLocation());
                     if (distance < minDistance) {
                         minDistance = distance;
@@ -148,7 +144,8 @@ public class UAVNetworkModel extends NetworkModel {
         if (uav == null)
             return 0.0;
 
-        int bandwidth /*Kbps*/ = getBandwidthAtDistance(SimUtils.getEuclideanDistance(deviceLocation, uav.getLocation()));
+        int bandwidth /*Kbps*/ = getBandwidthAtDistance(SimUtils.getEuclideanDistance(deviceLocation, uav.getLocation()),
+                MAX_WLAN_BANDWIDTH, uav.getServiceRadius());
         if (bandwidth <= 0)
             return 0.0;
 
@@ -225,7 +222,7 @@ public class UAVNetworkModel extends NetworkModel {
 
     /**
      * The delay to move a payload from one UAV to another over their radios: the two must be within
-     * each other's service radius (otherwise {@link #NO_LINK}), the bandwidth falls with their distance
+     * the longer communication radius of the two (otherwise {@link #NO_LINK}), the bandwidth falls with their distance
      * from uav_bandwidth like a user's does from wlan_bandwidth, and the transfer queues behind
      * whatever else both radios are sending - users' payloads included - and is slowed by their load.
      */
@@ -238,15 +235,18 @@ public class UAVNetworkModel extends NetworkModel {
         if (sourceHostId == destHostId)
             return 0.0;
 
+        // ONAT: the link is as long as the longer communication radius of its two ends - a UAV that
+        // reaches far (a searcher) can talk to one that reaches less (a worker) when it is within its range
+        int linkRadius = Math.max(((UAV) source).getCommunicationRadius(), ((UAV) dest).getCommunicationRadius());
         double distance = SimUtils.getEuclideanDistance(((UAV) source).getLocation(), ((UAV) dest).getLocation());
-        if (distance > UAV.SERVICE_RADIUS)
+        if (distance > linkRadius)
             return NO_LINK;
 
         int maxBandwidth = SimSettings.getInstance().getUavBandwidth();
         if (maxBandwidth <= 0)
             return 0.0; // the inter-UAV link is disabled, as for the layers of a DAG
 
-        int bandwidth /*Kbps*/ = getBandwidthAtDistance(distance, maxBandwidth);
+        int bandwidth /*Kbps*/ = getBandwidthAtDistance(distance, maxBandwidth, linkRadius);
         if (bandwidth <= 0)
             return NO_LINK;
 

@@ -325,9 +325,10 @@ public class SimManager extends SimEntity {
 		schedule(getId(), SimSettings.getInstance().getSimulationTime()/100, PRINT_PROGRESS); // Progress reporting
 		schedule(getId(), SimSettings.getInstance().getVmLoadLogInterval(), GET_LOAD_LOG);     // Load logging
 		schedule(getId(), SimSettings.getInstance().getSimulationTime(), STOP_SIMULATION);     // Simulation termination
-		// ONAT: UAV location logging, reusing the same sampling frequency as the user location log
-		if(SimSettings.getInstance().getLocationLogInterval() != 0)
-			schedule(getId(), SimSettings.getInstance().getLocationLogInterval(), GET_UAV_LOCATION_LOG);
+		// ONAT: UAV location logging, by default at the same sampling frequency as the user location log
+		// (see uav_location_check_interval)
+		if(SimSettings.getInstance().getUavLocationLogInterval() != 0)
+			schedule(getId(), SimSettings.getInstance().getUavLocationLogInterval(), GET_UAV_LOCATION_LOG);
 		
 		SimLogger.printLine("Done.");
 	}
@@ -385,7 +386,7 @@ public class SimManager extends SimEntity {
 				}
 
 				if(CloudSim.clock() < SimSettings.getInstance().getSimulationTime())
-					schedule(getId(), SimSettings.getInstance().getLocationLogInterval(), GET_UAV_LOCATION_LOG);
+					schedule(getId(), SimSettings.getInstance().getUavLocationLogInterval(), GET_UAV_LOCATION_LOG);
 				break;
 			case PRINT_PROGRESS:
 				// Display simulation progress as percentage
