@@ -22,8 +22,8 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
     Generates a video of the simulation to check the UAV mobility by eye: the heat map of the users'
     positions, with the searcher UAVs (a star each, in the color of its cell, with its sensing radius (shaded
     disc), its communication radius (dotted circle) and the path of the last `trail` seconds), the workers
-    (triangles) and a line between every two neighbouring searchers - green while they are within communication
-    range of each other, red when not.
+    (triangles) and a line between every two neighbouring searchers - thick and green while they are within
+    communication range of each other (around the moment they pass each other), thin and red when not.
 
     The frames are `frame_step` seconds apart (the UAV log has a position per second and a searcher
     flies a lap in ~20 s, so a frame every few seconds would not show the circles); the users are
@@ -121,7 +121,7 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
     ax.set_xlabel('X Position (m)')
     ax.set_ylabel('Y Position (m)')
     # a two-line placeholder, so that the layout leaves room for the title the frames set
-    title = ax.set_title(f'{scenario} (t = 0 s)\nlongest searcher link: 0 m')
+    title = ax.set_title(f'{scenario} (t = 0 s)\nneighbour links in range: 0 of 4')
     handles, _ = ax.get_legend_handles_labels()
     handles += [Patch(facecolor='gray', alpha=0.3, label=f"sensing radius ({searchers[0]['sensing_radius']} m)"),
                 Line2D([], [], color='gray', linestyle=':', label=f"communication radius ({searchers[0]['communication_radius']} m)")]
@@ -143,15 +143,18 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
             sensing_disc[s['id']].center = (x, y)
             trail_line[s['id']].set_data(uav_x.iloc[trail_rows][s['id']], uav_y.iloc[trail_rows][s['id']])
 
-        worst = 0.0
+        in_contact = 0
         for line, (a, b) in zip(link_line, links):
             xa, ya, xb, yb = uav_x.iloc[row][a['id']], uav_y.iloc[row][a['id']], uav_x.iloc[row][b['id']], uav_y.iloc[row][b['id']]
             in_range = np.hypot(xa - xb, ya - yb) <= max(a['communication_radius'], b['communication_radius'])
             line.set_data([xa, xb], [ya, yb])
             line.set_color(LINK_UP_COLOR if in_range else LINK_DOWN_COLOR)
             line.set_linestyle('-' if in_range else '--')
-            worst = max(worst, np.hypot(xa - xb, ya - yb))
-        title.set_text(f'{scenario} (t = {time:.0f} s)\nlongest searcher link: {worst:.0f} m')
+            # a link that is out of range is only hinted at, so that it does not hide the map
+            line.set_linewidth(3 if in_range else 1)
+            line.set_alpha(1.0 if in_range else 0.35)
+            in_contact += in_range
+        title.set_text(f'{scenario} (t = {time:.0f} s)\nneighbour links in range: {in_contact} of {len(links)}')
         return [im, worker_scatter, title, *star.values(), *radius_circle.values(), *sensing_disc.values(),
                 *trail_line.values(), *link_line]
 

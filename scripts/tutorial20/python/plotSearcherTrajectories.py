@@ -18,7 +18,7 @@ def _rotation_direction(x, y):
     return 'counter-clockwise' if area > 0 else 'clockwise'
 
 
-def plot_searcher_trajectories(scenario=None, num_devices=None, iteration=1, duration=60.0, output_path=None):
+def plot_searcher_trajectories(scenario=None, num_devices=None, iteration=1, duration=120.0, output_path=None):
     """
     Plots what the searcher UAVs actually did in a simulation run: their paths on the map with the
     borders of the grid cells and the communication and sensing radii around their start, and, next to it, the distance
@@ -103,7 +103,7 @@ def plot_searcher_trajectories(scenario=None, num_devices=None, iteration=1, dur
         ax_dist.axhline(link_radius, color='black', linestyle='--', label=f'communication radius ({link_radius} m)')
     ax_dist.set_xlabel('Time (s)')
     ax_dist.set_ylabel('Distance between neighbouring searchers (m)')
-    ax_dist.set_title('Neighbouring searchers must stay within the communication radius')
+    ax_dist.set_title('Neighbours are in range only around their meeting, once a lap', fontsize=11)
     ax_dist.set_ylim(bottom=0)
     ax_dist.legend(loc='upper center', bbox_to_anchor=(0.5, -0.1), ncol=2, fontsize=8)
     ax_dist.grid(True, alpha=0.3)
@@ -127,7 +127,7 @@ def _parse_args():
     parser.add_argument('--num-devices', type=int, default=None,
                         help="Number of mobile devices of the run to read (the searchers do not depend on it). Default: min_devices.")
     parser.add_argument('--iteration', type=int, default=1, help='Simulation iteration (ite<N>) to plot.')
-    parser.add_argument('--duration', type=float, default=60.0, help='Seconds of the run to plot, from its start.')
+    parser.add_argument('--duration', type=float, default=120.0, help='Seconds of the run to plot, from its start.')
     parser.add_argument('--output', default=None, help='Output image file path.')
     return parser.parse_args()
 

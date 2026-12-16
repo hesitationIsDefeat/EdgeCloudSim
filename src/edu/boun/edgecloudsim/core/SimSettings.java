@@ -318,9 +318,11 @@ public class SimSettings {
 	public static final String UAV_ROLE_SEARCHER = "SEARCHER";
 
 	// ONAT: the searcher UAVs' grid (see SearcherUAVMobility): the number of equal cells the map is
-	// divided into, one searcher per cell, and how far from the shared borders a searcher stays (m)
+	// divided into, one searcher per cell, how far from the borders of its cell a searcher keeps its
+	// circle (m), and the radius of that circle (m, 0 = the biggest one that fits the cell)
 	private int SEARCHER_GRID_CELLS = 4;
 	private double SEARCHER_BORDER_MARGIN = 10.0;
+	private double SEARCHER_CIRCLE_RADIUS = 0.0;
 
 	// ONAT: UAV link congestion (see UAVNetworkModel), all defaulted to "off" so a scenario that
 	// does not set network_congestion is unaffected.
@@ -480,6 +482,9 @@ public class SimSettings {
 			SEARCHER_BORDER_MARGIN = Double.parseDouble(prop.getProperty("searcher_border_margin", "10").trim()); //meters
 			if (SEARCHER_BORDER_MARGIN < 0)
 				throw new IllegalArgumentException("searcher_border_margin must not be negative, got " + SEARCHER_BORDER_MARGIN);
+			SEARCHER_CIRCLE_RADIUS = Double.parseDouble(prop.getProperty("searcher_circle_radius", "0").trim()); //meters
+			if (SEARCHER_CIRCLE_RADIUS < 0)
+				throw new IllegalArgumentException("searcher_circle_radius must not be negative, got " + SEARCHER_CIRCLE_RADIUS);
 
 			// ONAT: UAV link congestion - see getNetworkCongestion() and UAVNetworkModel
 			String congestionMode = prop.getProperty("network_congestion", "OFF").trim().toUpperCase();
@@ -946,11 +951,19 @@ public class SimSettings {
         return SEARCHER_GRID_CELLS;
     }
 
-    /** ONAT: how far (m) from the borders shared with the neighbouring cells a searcher UAV keeps
-     * its circle (searcher_border_margin, default 10). */
+    /** ONAT: how far (m) a searcher UAV keeps its circle from the borders of its cell
+     * (searcher_border_margin, default 10): next to the borders it shares with its neighbours, which it
+     * passes there, and - for the biggest circle - from the others too. */
     public double getSearcherBorderMargin()
     {
         return SEARCHER_BORDER_MARGIN;
+    }
+
+    /** ONAT: the radius (m) of the circle of every searcher UAV (searcher_circle_radius), or 0 (the
+     * default) for the biggest circle that fits its cell. */
+    public double getSearcherCircleRadius()
+    {
+        return SEARCHER_CIRCLE_RADIUS;
     }
 
     /**

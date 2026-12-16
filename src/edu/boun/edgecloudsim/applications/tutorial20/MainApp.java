@@ -26,11 +26,12 @@
 // ONAT: tutorial20 is the first step of the combined experiments: the UAV MOBILITY of a swarm
 // with SEARCHER UAVs. The swarm (edge_devices.xml) has 16 UAVs: one searcher per cell of a grid
 // of 4 equal cells (the map's quadrants; searcher_grid_cells in default_config.properties)
-// and workers - the searchers are weaker (less compute and RAM) but faster and with a bigger
-// service radius, and only search for events (added later on) and inform the other UAVs. Each
-// searcher flies a circle for the whole run, placed so that the searchers of neighbouring cells
-// can always reach each other (SearcherUAVMobility/SearcherGrid, swept via uav_mobility_options -
-// currently SEARCHER_GRID). The workers stay where they start for now; there is no task
+// and workers - the searchers are weaker (less compute and RAM) but faster, and only search for
+// events (added later on) and inform the other UAVs. Each searcher flies a circle for the whole
+// run, as big as its cell allows, mirroring its neighbours (clockwise / counter-clockwise): they
+// talk when they pass each other next to the border they share, then move apart to cover their
+// own cells (SearcherUAVMobility/SearcherGrid, swept via uav_mobility_options - currently
+// SEARCHER_GRID). The workers stay where they start for now; there is no task
 // partitioning, no SAR user and no event yet.
 // Users and requests are tutorial17's: a plain random walk (tutorial6's SampleMobilityModel) and
 // the 4 applications of applications.xml, whose 4 services the workers host as chosen by

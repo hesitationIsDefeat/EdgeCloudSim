@@ -42,8 +42,8 @@ CloudSim) extended with:
 - **Searcher UAVs & grid mobility** (tutorial20+): the swarm's UAVs get a role, a speed and a service
   radius of their own in `edge_devices.xml`. SEARCHER UAVs (weaker, but faster and with a bigger
   radius) serve no user and fly circles - one per cell of a grid of `searcher_grid_cells` equal cells
-  (`SearcherUAVMobility`/`SearcherGrid`, policy `SEARCHER_GRID`) - chosen so the searchers of neighbouring
-  cells always reach each other; workers are the UAVs of the earlier tutorials. See §6.13.
+  (`SearcherUAVMobility`/`SearcherGrid`, policy `SEARCHER_GRID`) - mirror images of one another, each as big
+  as its cell allows, that meet their neighbours once a lap; workers are the UAVs of the earlier tutorials. See §6.13.
 - **tutorial8's SAR scenario**: a second, independent population of mobile devices
   (Search & Rescue team members) sharing the world with normal users.
 - A progression of tutorials (`tutorial1`..`tutorial8`) and older `sample_app1`..`sample_app5`
@@ -109,7 +109,7 @@ flowchart TB
 | `mobility/uav/ServiceDemandTracker` | (tutorial19+) A sorted index of the pre-generated `LoadGeneratorModel.getTaskList()`: `snapshot(now, window, lookahead, mobilityModel)` returns the demand a service-aware policy reacts to - one entry per request made in `[now - service_demand_window, now + service_demand_lookahead]`, positioned at its device's position NOW and weighted by `MobilityModel.getPriority`, tagged with the service slot it needs (a stream request yields one entry per node service). |
 | `mobility/uav/ServiceAwareUavPolicies` | (tutorial19+) The three target-selection algorithms (`serviceKMeans`, `serviceApf`, `serviceCapacityFill`), pure functions of (UAV positions, who hosts what, demand) returning a target per UAV (`null` = hold). See §6.12. |
 | `mobility/uav/SearcherUAVMobility` | (tutorial20+) The searcher-UAV mobility `SimEntity` (policy name `SEARCHER_GRID`; `isSupportedPolicy()` lists it for `MainApp` validation). Every `uav_mobility_interval` seconds it moves ALL the searchers (hosts with `<role>SEARCHER</role>`) together to where `SearcherGrid` puts them at that time - positions are computed from the clock, not accumulated, so the circles do not drift; the searchers are put on their circles at time 0 in `startEntity()` (the position of a searcher's datacenter in `edge_devices.xml` only decides which cell it belongs to - `SampleEdgeServerManager` does not jitter it). Every other UAV (the workers) is left where it starts - they get their own mobility later. Throws in `initialize()` for a non-positive `uav_mobility_interval`. See §6.13. |
-| `mobility/uav/SearcherGrid` | (tutorial20+) The geometry of the searcher circles, no simulation state: `fromSettings()` reads the searcher hosts (and the datacenter each is in) from `edge_devices.xml` through `SimSettings`, the map bounds, `searcher_grid_cells` and `searcher_border_margin`, and throws `IllegalArgumentException` unless there is exactly ONE searcher per cell, all with the same `<speed>`/`<communication_radius>`, and a circle fits (`MainApp` calls it before the sweep so a mistake stops the run up front). `getPosition(hostId, time)` returns the searcher's whole-metre position; also the circle radius, lap time and largest neighbour distance. Only 4 cells (the quadrants) are supported - 9 is rejected. See §6.13. |
+| `mobility/uav/SearcherGrid` | (tutorial20+) The geometry of the searcher circles, no simulation state: `fromSettings()` reads the searcher hosts (and the datacenter each is in) from `edge_devices.xml` through `SimSettings`, the map bounds, `searcher_grid_cells`, `searcher_border_margin` and `searcher_circle_radius`, and throws `IllegalArgumentException` unless there is exactly ONE searcher per cell, all with the same `<speed>`/`<communication_radius>`, the margin is above 0 and the circle fits its cell (`MainApp` calls it before the sweep so a mistake stops the run up front). `getPosition(hostId, time)` returns the searcher's whole-metre position; also the circle radius, lap time, the closest/farthest neighbour distance and `getContactFraction()` (the share of a lap two neighbours are within the communication radius of each other). Only 4 cells (the quadrants) are supported - 9 is rejected. See §6.13. |
 | Application-level mobility models (not in `mobility/`, live under `applications/tutorialN/`) | e.g. `tutorial6.ConvergingMobilityModel` (crowd converges onto 3 hardcoded meeting areas, `ROUND_ROBIN`/`CLOSEST` assignment), `tutorial8.SARTeamMobilityModel` (fixed teams, staged entry, MOVE/STOP cycling, formation offsets), `tutorial8.CombinedMobilityModel` (delegates a `deviceId` range to one sub-model each — the pattern to copy for any "second population"). |
 
 
@@ -193,7 +193,7 @@ flowchart TB
 | `tutorial17` | Compares **service placement policies** (§6.10): which application services each UAV hosts is decided by a `ServicePlacementPolicy` swept via `service_placement_policies` in `default_config.properties` (currently `SINGLE,ALL`) instead of hard-coded per-host `service_capability` lists. `applications.xml` defines 4 otherwise-identical apps (`SERVICE_APP_0..3`, each `usage_percentage=25`), one per explicit `service_index` (0-3); `edge_devices.xml` (16 UAVs, tutorial10's 4-datacenter/4-host-each corner layout) declares no `service_capability` at all. `SINGLE` gives each UAV exactly one service (16 UAVs / 4 services = 4 UAVs per service, interleaved so every datacenter's UAVs host different services), `ALL` gives every UAV every service. `UAVEdgeOrchestrator`/`UAV.canServeTaskType()` enforce the result on every placement decision - a task whose service is hosted by no in-range, non-full UAV is rejected (`REJECTED_DUE_TO_VM_CAPACITY`). `MainApp` sweeps placement policy as the innermost loop (inside the UAV mobility option), `SIMRESULT_*` file names gain a `_<PLACEMENT>` segment after the mobility option, and the python plot lines are the placement policies (`config.py` holds the first `uav_mobility_options` entry fixed, and warns if more are listed). Users move with a plain, non-converging random walk (tutorial6's `SampleMobilityModel`, reused directly - no `ConvergingMobilityModel`/meeting zone), while `uav_mobility_options` sweeps every real `CentralizedUAVMobility` policy EXCEPT `NO`/`RANDOM`: `PRIORITY_KMEANS,APF,CAPACITY_FILL,ADAPTIVE_KMEANS` (see §6.2). No SAR, no partitioning - uses the core `IdleActiveLoadGenerator` directly, same non-SAR structure as tutorial16. |
 | `tutorial18` | tutorial17's service-placement scenario (same random-walk users, 16-UAV `edge_devices.xml`, `SINGLE,ALL` placement sweep, centralized UAV mobility) plus **streams** (§6.11). Takes a 6th `MainApp` argument, `streams.xml` (`runner.sh`/`run_scenarios.sh`/`simulation.list` carry it as a 4th `;` field). `applications.xml`: `SERVICE_APP_0` (plain, `usage_percentage` 20, with its own `task_timeout` that only applies standalone), `SERVICE_APP_1` (`usage_percentage` 20 and itself a `dag_layers=1,2,1` DAG of sub-tasks, so it runs as that DAG both alone and as a stream node), `SERVICE_APP_2`/`SERVICE_APP_3` (`usage_percentage` 0 - stream nodes only). `streams.xml`: `SURVEILLANCE_STREAM` (30%, `1,2,1`: `SERVICE_APP_0, (SERVICE_APP_1, SERVICE_APP_2), SERVICE_APP_3`, own 20 s timeout, 60 s active / 30 s idle) and `MONITORING_STREAM` (30%, `1,1`, no timeout, always active); applications' 40% + streams' 60% = 100. Uses `IdleActiveStreamLoadGenerator`. Statistics gain one `<STREAM_NAME>_GENERIC.log` per stream next to the per-app ones (only apps/streams with `usage_percentage` > 0 get a file, so the stream-only `SERVICE_APP_2/3` have none), `ALL_APPS_GENERIC.log` aggregates ONLY the applications requested on their own and `ALL_STREAMS_GENERIC.log` only the streams (§6.11 point 4). `python/` is tutorial17's plotting folder made group-aware: every plot is produced twice, into `<output>/applications/` (the overall `ALL_APPS` plot + one per standalone application) and `<output>/streams/` (overall `ALL_STREAMS` + one per stream) - see `config.get_plot_groups()`; applications that are only stream nodes get no application plots, and a stream's nodes never count in the application plots. |
 | `tutorial19` | **Service-aware UAV mobility under world events** (§6.12): compares the service-blind `PRIORITY_KMEANS` baseline with `SERVICE_KMEANS`, `SERVICE_APF` and `SERVICE_CAPACITY_FILL` (`uav_mobility_options`; `service_placement_policies=SINGLE` - each of the 16 UAVs hosts ONE of 4 services, so where a UAV is matters). Built from tutorial18 (`streams.xml`, `IdleActiveStreamLoadGenerator` base) with a 7th `MainApp` argument, `events.xml` (`runner.sh`/`run_scenarios.sh`/`simulation.list` carry it as a 5th `;` field; `plot.sh` copies it to its event's results folder). A tutorial can have several events files (`events*.xml`): the whole tutorial is run once for each, with the results kept in a folder named after the file in `config/event_names.properties` (§6.12 point 3). Users do not request in their own time: `event_requests_only=true` makes them request ONLY while inside the radius of an active **world event**, and only that event's request; `event_gather=true` makes the crowd walk to the events. `events.xml` lists 7 events, one `<event>` each (radius 100 m, attraction radius 450 m, participation 50%, 200-1800 s, overlapping in time, far apart, each asking for a different set of services: `CONCERT`→`VIDEO_APP`, `WILDFIRE`→`FIRE_STREAM`, `ACCIDENT`→`TRAFFIC_STREAM`, `MATCH`→`BROADCAST_STREAM`, `FLOOD`→`DETECT_APP`, `PARADE`→`MAP_APP`, `STORM`→`RESCUE_STREAM`). `EventMobilityModel` (users) and `EventLoadGenerator` (requests) implement the events; `applications.xml` has 4 identical-workload applications, one per service; `streams.xml` has 4 streams (`RESCUE_STREAM` `1,2,1`, `FIRE_STREAM` `1,2`, `TRAFFIC_STREAM` `1,1`, `BROADCAST_STREAM` `2`) needing 2-4 services at once. Their `usage_percentage` etc. only matter when `event_requests_only=false` (they are then the users' normal pattern, adding up to 100, and the events' requests come on top). Writes `_EVENTS.log`. `python/` is tutorial18's group-aware plotting folder with one line per MOBILITY policy (instead of per placement policy), `plotTaskFailureReason.py` enabled (VM capacity - which also counts "no in-range UAV hosts the service" - and bandwidth) and `plotUserLocationHeatmapVideo.py` rewritten: it draws the events from `EVENTS.log` (solid circle = request radius, dashed = attraction radius, label with the request and the number of users inside), colors every UAV by the service it hosts, and shows under the map a timeline of the events (a colored symbol on a vertical line at each event's start, and a dot moving with the video's time). |
-| `tutorial20` | **Searcher UAVs & grid mobility** (§6.13), the first step of the combined experiments: a 16-UAV swarm whose `edge_devices.xml` has 4 SEARCHER UAVs (`<role>SEARCHER</role>`: weaker Jetson Orin Nano 8GB-class compute/RAM, but `<speed>` 30 m/s, `<altitude>` 100 m, `<sensing_radius>` 70 m and `<communication_radius>` 300 m; they serve no user and host no service) and 12 workers (the "computer" UAVs: the Jetson Orin NX 16GB of tutorial19's file, default 15 m/s, `<altitude>` 50 m, `<service_radius>` 120 m). `uav_mobility_options=SEARCHER_GRID` (`SearcherUAVMobility`/`SearcherGrid`): the map is cut into `searcher_grid_cells=4` quadrants with one searcher flying a circle in each - top-left starts at its east-most point flying clockwise, top-right at its west-most point flying counter-clockwise, the bottom two mirror the top two - sized so neighbouring searchers always stay within each other's communication radius (circle radius 69.5 m, lap 14.6 s). Workers stay where they start. Everything else is tutorial17's (random-walk users, 4 applications/services, `IdleActiveLoadGenerator`, `service_placement_policies=SINGLE` over the workers; 5 `MainApp` arguments); no task partitioning, SAR users or events yet. `uav_location_check_interval` logs the UAV positions every second; `python/` is tutorial17's plotting folder plus the mobility checks `plotSearcherTrajectories.py` (paths + neighbour distances vs communication radius), `plotSearcherCoverageHeatmap.py` (share of the run each point is in sensing range of a searcher, and the wait between visits) and a rewritten `plotUserLocationHeatmapVideo.py` (users' heat map + searcher circles + neighbour links, 1 frame per second) - see §6.13 point 5. |
+| `tutorial20` | **Searcher UAVs & grid mobility** (§6.13), the first step of the combined experiments: a 16-UAV swarm whose `edge_devices.xml` has 4 SEARCHER UAVs (`<role>SEARCHER</role>`: weaker Jetson Orin Nano 8GB-class compute/RAM, but `<speed>` 30 m/s, `<altitude>` 100 m, `<sensing_radius>` 70 m and `<communication_radius>` 300 m; they serve no user and host no service) and 12 workers (the "computer" UAVs: the Jetson Orin NX 16GB of tutorial19's file, default 15 m/s, `<altitude>` 50 m, `<service_radius>` 120 m). `uav_mobility_options=SEARCHER_GRID` (`SearcherUAVMobility`/`SearcherGrid`): the map is cut into `searcher_grid_cells=4` quadrants with one searcher flying a circle in each - top-left starts at its east-most point flying clockwise, top-right at its west-most point flying counter-clockwise, the bottom two mirror the top two - each as big as its cell allows (`searcher_circle_radius`, default the biggest fit: 130 m with a 120 m margin from the cell's borders, lap 27.2 s), independent of the communication radius: neighbours pass each other next to the border they share once a lap (240 m apart), are within the communication radius (300 m) of each other for 22% of it, then move apart to cover their cells. The searchers sense ~46% of the map at some moment (hole in the middle of each cell, the borders and corners never). Workers stay where they start. Everything else is tutorial17's (random-walk users, 4 applications/services, `IdleActiveLoadGenerator`, `service_placement_policies=SINGLE` over the workers; 5 `MainApp` arguments); no task partitioning, SAR users or events yet. `uav_location_check_interval` logs the UAV positions every second; `python/` is tutorial17's plotting folder plus the mobility checks `plotSearcherTrajectories.py` (paths + neighbour distances vs communication radius), `plotSearcherCoverageHeatmap.py` (share of the run each point is in sensing range of a searcher, and the wait between visits) and a rewritten `plotUserLocationHeatmapVideo.py` (users' heat map + searcher circles + neighbour links, 1 frame per second) - see §6.13 point 5. |
 
 Each tutorial folder has its own `MainApp` (sweep loop over device counts / scenarios /
 orchestrator policies / [task-partition policies] / [UAV mobility options]) and its own
@@ -224,8 +224,10 @@ Each tutorial's `scripts/tutorialN/config/` has three files (four from tutorial1
   `LOSS_PENALTY`), `link_load_window` (s, default 5), `link_loss_max` (default 0.5, in [0, 1)),
   `link_loss_exponent` (default 2) - see the `UAVNetworkModel` row of §3.
   Searcher-UAV knobs (tutorial20+, see §6.13): `searcher_grid_cells` (default 4, the only supported
-  value), `searcher_border_margin` (m, default 10, how far a searcher's circle stays from the borders
-  its cell shares with its neighbours) and `uav_location_check_interval` (minutes, default = `location_check_interval`:
+  value), `searcher_border_margin` (m, default 10 in the code, 120 in tutorial20; above 0 and at most half the
+  communication radius: how far a searcher's circle stays from the borders of its cell - neighbours pass each other
+  twice that far apart), `searcher_circle_radius` (m, default 0 = the biggest
+  circle that fits the cell, `cell size / 2 - margin`) and `uav_location_check_interval` (minutes, default = `location_check_interval`:
   how often the UAV positions are logged; 0 disables it). `uav_mobility_options=SEARCHER_GRID` moves the searchers
   every `uav_mobility_interval` seconds (must be above 0).
 - **`applications.xml`** — one `<application name="...">` per task type, parsed into
@@ -926,8 +928,8 @@ move, so the difference shows. Two independent pieces:
 
 ### 6.13 Searcher UAVs & grid mobility (tutorial20 pattern)
 Goal: the first piece of the combined experiments - a swarm with SEARCHER UAVs that fly a fixed
-pattern so that the searchers of neighbouring map cells can always talk to each other (what one
-finds - events, added later - can be passed on). Workers are the UAVs of every earlier tutorial.
+pattern, one per map cell, that covers their cells while letting neighbouring searchers meet and talk to
+each other once a lap (what one finds - events, added later - can be passed on). Workers are the UAVs of every earlier tutorial.
 
 1. **Roles, speeds, radii and altitude per UAV** (`edge_devices.xml`, all optional, per `<host>`): `<role>`
    (`SEARCHER` or `WORKER`, the default) and the whole numbers above 0 `<speed>` (m/s, default
@@ -952,39 +954,58 @@ finds - events, added later - can be passed on). Workers are the UAVs of every e
    3 bottom-right). Every searcher flies a circle, mirror images of one master circle: top-left starts
    at its east-most point and flies clockwise, top-right is its mirror image about the vertical middle
    line (starts at the west-most point, counter-clockwise), the bottom two mirror the top two about the
-   horizontal middle line. They are therefore always at the same angle of their circles and exactly
-   horizontally/vertically aligned with their neighbours, whose distance runs from `2 * margin` to
-   `2 * (margin + 2r)`. The circle is the biggest that keeps that maximum within the searchers'
-   communication radius `R` (minus a 2 m `LINK_SLACK` for the whole-metre `Location`): `r = (R - 2) / 4 - margin / 2`,
-   tangent to both borders its cell shares with its neighbours, `margin` (`searcher_border_margin`, default 10
-   m) away from them, i.e. centred `margin + r` from both. With `R = 300`, `margin = 10`: `r = 69.5 m`,
-   neighbours at most 298 m apart (20 m at the closest), a lap of 14.6 s at 30 m/s.
+   horizontal middle line, so every searcher works the same way as its neighbours. They are therefore always at
+   the same angle of their circles and exactly horizontally/vertically aligned with their neighbours, whose
+   distance is `2 * (margin + r * (1 - cos(angle)))`: it swings from `2 * margin` - where the two pass each other
+   next to the border they share (the top and bottom pairs at the start of a lap, the left and right pairs a quarter
+   of a lap later) - to `2 * (margin + 2r)` half a lap after. **Neighbours do NOT stay in reach of each other**: they
+   talk while they are close (within the communication radius `R`, i.e. while `cos(angle) >= 1 - (R / 2 - margin) / r`,
+   `SearcherGrid.getContactFraction()` of a lap) around that meeting, then move apart to cover their own cells, and
+   meet again a lap later. So the circle's size comes from the cell alone, independent of the other searchers and of `R`:
+   `searcher_circle_radius` (default 0) is the biggest circle that fits the cell - concentric with it, `margin`
+   (`searcher_border_margin`; tutorial20: 120 m) from all four borders, `r = cell size / 2 - margin` - or any smaller
+   value, then tangent to the two borders the cell shares with its neighbours (centred `margin + r` from both).
+   With `margin = 120` and a 500 m cell: `r = 130 m`, neighbours 240-760 m apart, a lap of 27.2 s at 30 m/s, in reach
+   of each other (`R = 300`) for 22% of it (6.0 s at a time). The margin trades the circle's size and the contact time
+   against distance from the borders: with `margin = 10` (circles of 240 m, neighbours 20-980 m apart, lap 50.3 s) they would
+   be in reach for 36% of a lap (18.3 s). The margin must be above 0 (neighbours would be at the same point) and at most
+   `R / 2` (they would never be in reach). All the circles have the same radius and speed - that is
+   what keeps the mirror symmetry (and a meeting every lap) - so the searchers must all declare the same `<speed>`.
+   (An earlier version sized the circle so that neighbours NEVER lost each other, `r = (R - 2) / 4 - margin / 2` =
+   69.5 m for a margin of 10 m.)
 3. **Movement**: every `uav_mobility_interval` seconds (tutorial20: 1 s) `SearcherUAVMobility` moves all
    the searchers to `SearcherGrid.getPosition(hostId, now)`; in between they hold, so the interval must be
    short next to the lap or the circle becomes a polygon (the lap time is printed at the start of every
    scenario). Workers stay where they start (random offset within 100 m of their datacenter, as in earlier tutorials) -
    no worker mobility policy yet.
 4. **Validation** (up front, `MainApp` calls `SearcherGrid.fromSettings()`): exactly one searcher in each cell, all
-   searchers with the same speed and communication radius, a circle that fits. 9 cells (3x3, for a 32-UAV swarm) is rejected
-   with a message - the searchers of its middle row/column have several neighbours to stay in reach of and
-   the mirror construction does not carry over unchanged.
+   searchers with the same speed and communication radius, a margin above 0 (else neighbours would be at the same
+   point when they pass each other), a circle that fits its cell (`searcher_circle_radius` at most `cell size / 2 -
+   margin`). 9 cells (3x3, for a 32-UAV swarm) is rejected with a message - the searchers of its middle row/column
+   have several neighbours to meet, so the mirror construction does not carry over unchanged.
 5. **Logging/plot**: `uav_location_check_interval` (minutes; default = `location_check_interval`) is the
    interval of the UAV position log (`_UAV_LOCATIONS.log`) alone, so the circles can be logged every second
    without logging every user that often. Three plots in `scripts/tutorial20/python/` (all in `plot.sh`, all read
    the logs of one run - `--iteration`, `--num-devices`, `--scenario` select it) check that the mobility does what it should:
    - `plotSearcherTrajectories.py`: the searchers' paths on the map (cells, workers, communication and sensing radius)
-     and the distance between neighbouring searchers over time against the communication radius (`--duration`).
+     and the distance between neighbouring searchers over time against the communication radius - the dips below it are
+     the meetings (`--duration`, default 120 s = 2.4 laps).
    - `plotSearcherCoverageHeatmap.py`: how well the searchers SENSE the map, from the logged positions: a heat map of the
      share of the run every point was within the sensing radius of at least one searcher, and one of the longest
      stretch each point went without one (the worst-case wait for a searcher to come by; gray = never sensed, color
-     scale capped at the 95th percentile), with a summary printed. With the shipped radii the searchers sense ~5%
-     of the map at any one moment and ~17% at some moment (neighbouring searchers' sensed discs overlap, as the circle
-     centres are only `2 * (margin + r)` = 159 m apart), 83% never, and a point that is sensed waits 12 s (median) to
-     15 s (95%) between two visits - the circles are small next to the map and sit at its centre.
+     scale capped at the 95th percentile), with a summary printed. With the shipped setup (margin 120 m: circles of 130 m,
+     sensing radius 70 m) the searchers sense ~6% of the map at any one moment (four separate 70 m discs) and ~46% at some
+     moment: a ring of 140 m around every circle. 54% is never sensed - the middle of every cell (a hole of radius
+     `r - sensing radius` = 60 m), the strips along the borders and the corners of the map - and a point that is sensed
+     waits 25 s (median) to 28 s (95%) between two visits (a lap is 27 s). Sensed share by border margin (the biggest
+     circle each, sensing radius 70 m): 10 m 60%, 40 m 66%, 80 m 60%, 120 m 46%, 140 m 39% - a circle close to the borders
+     leaves a big hole in the middle of its cell, one far from them leaves the borders; `searcher_border_margin` and
+     `searcher_circle_radius` set it.
    - `plotUserLocationHeatmapVideo.py`: a video (~100 s to render for the 1800 s run, 1 frame per simulated second,
      10 fps) of the users' heat map with the searchers (star in the color of their cell, shaded sensing disc, dotted
-     communication circle, path of the last 20 s), the workers and a line between neighbouring searchers - green
-     while in range, red dashed when not - and the longest link in the title. `--frame-step`, `--fps`, `--start`,
+     communication circle, path of the last 20 s), the workers and a line between neighbouring searchers - thick and
+     green while in range (around the meeting), thin, faint and red-dashed when not - and the number of links in range in
+     the title. `--frame-step`, `--fps`, `--start`,
      `--duration` and `--trail` select the frames; it needs the ffmpeg binary. The users' log is sparser than the
      UAVs' (every 6 s), so a frame shows their latest logged positions.
 6. **tutorial20's setup**: tutorial17's users (random walk, `SampleMobilityModel`), requests (4 applications, 4
@@ -992,8 +1013,9 @@ finds - events, added later - can be passed on). Workers are the UAVs of every e
    (3 per service). No task partitioning, SAR users or events. About 85% of the tasks fail in the first runs only because the
    static workers do not cover the map - the baseline the next sections (worker mobility, ...) are to improve on.
 7. **Not modelled (extension points)**: searchers do not detect anything or inform anyone yet (nothing
-   sends a message between UAVs - `UAVNetworkModel.getUavRelayDelay` is already there for it); the 3x3 grid; searchers
-   with different speeds or radii (the mirror symmetry needs one shared circle); worker mobility.
+   sends a message between UAVs - `UAVNetworkModel.getUavRelayDelay` is already there for it, and the contact windows
+   of §6.13 point 2 say when it can happen); the 3x3 grid; searchers with different speeds or communication radii (the
+   mirror symmetry needs one shared circle and speed); worker mobility.
 
 ## 7. Known gotchas / pre-existing quirks (verified in code)
 

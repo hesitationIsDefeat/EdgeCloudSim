@@ -13,7 +13,8 @@
            <service_radius> m: how far the UAV reaches a USER (default 100).
            <communication_radius> m: how far the UAV reaches another UAV (default: the service radius). A link
                            between two UAVs is as long as the longer one of their two. All searchers must
-                           have the same one - the searchers' circles are sized so that neighbours stay within it.
+                           have the same one. Neighbouring searchers are within it only around the moment they
+                           pass each other, once a lap (see SearcherGrid.getContactFraction()).
            <sensing_radius> m: how far the UAV detects events (default 0: it senses nothing). Events are not
                            in the simulation yet, so it is only used by the plots.
            <altitude>      m: the height the UAV flies at (informational). Every radius above is a distance on

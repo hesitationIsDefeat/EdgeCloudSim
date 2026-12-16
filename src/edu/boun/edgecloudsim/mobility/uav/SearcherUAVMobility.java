@@ -25,8 +25,9 @@ import edu.boun.edgecloudsim.utils.SimLogger;
  * ONAT: UAV mobility of tutorial20+: the swarm's SEARCHER UAVs (hosts with
  * {@code <role>SEARCHER</role>} in edge_devices.xml) fly the {@link #SEARCHER_GRID} pattern - the
  * map is cut into {@code searcher_grid_cells} equal cells, one searcher flies a circle in each,
- * and the circles are chosen so that the searchers of neighbouring cells can always reach each
- * other (see {@link SearcherGrid} for the geometry). They only look for events (added later on)
+ * as big as its cell allows, and the circles are mirror images of one another, so that every searcher
+ * meets its neighbours once a lap - they talk while they are close, then move apart to cover their
+ * cells (see {@link SearcherGrid} for the geometry). They only look for events (added later on)
  * and inform the other UAVs about them: they serve no user and host no service.
  * <p>
  * Every {@code uav_mobility_interval} seconds all the searchers are moved together to where
@@ -84,9 +85,12 @@ public class SearcherUAVMobility extends UAVMobilityModel {
                     + ") are not all UAVs of the edge servers (found " + searchers.size() + ")");
 
         SimLogger.printLine(String.format("\nSearcher UAVs (%s): %d searchers fly circles of %.1f m radius (a lap takes %.1f s), "
-                + "neighbours are never farther than %.1f m apart (communication radius %.0f m)",
+                + "neighbours pass each other (%.1f m apart) once a lap, are within communication radius %.0f m of each other "
+                + "for %.0f%% of it (%.1f s at a time) and up to %.1f m apart otherwise",
                 policyName, searchers.size(), grid.getCircleRadius(), grid.getLapTime(),
-                grid.getMaxNeighbourDistance(), grid.getCommunicationRadius()));
+                grid.getMinNeighbourDistance(), grid.getCommunicationRadius(),
+                100 * grid.getContactFraction(), grid.getContactFraction() * grid.getLapTime(),
+                grid.getMaxNeighbourDistance()));
 
         moveSearchers(0.0);
         scheduleNextMove();

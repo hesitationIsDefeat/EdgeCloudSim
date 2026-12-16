@@ -26,29 +26,29 @@ import edu.boun.edgecloudsim.edge_server.uav.UAV;
  * in that cell), and each flies a circle for the whole run. Only 4 cells (2x2, the quadrants) are
  * supported so far.
  * <p>
- * Searchers in neighbouring cells have to reach each other (be within the searcher's communication
- * radius R) at ALL times, so that what one of them finds can be passed on to the next. The
- * four circles are mirror images of one another: with y pointing north, the top-left searcher
+ * The four circles are mirror images of one another: with y pointing north, the top-left searcher
  * starts at the east-most point of its circle and flies it clockwise, the top-right one is its
  * mirror image about the vertical middle line (it starts at the west-most point of its circle
  * and flies counter-clockwise), and the two bottom ones mirror the top ones about the horizontal
  * middle line. The four are therefore always at the same angle of their circles and always
  * horizontally (top pair, bottom pair) or vertically (left pair, right pair) aligned with their
- * neighbour; the distance to it is 2 * (margin + the circle's distance to the border) and varies
- * from 2 * margin (nearest point of both circles) to 2 * (margin + 2 * r) (farthest points).
+ * neighbour. The distance to a neighbour is 2 * (margin + r * (1 - cos(angle))) - it swings from
+ * 2 * margin, where the two pass each other next to the border they share (top pair and bottom pair
+ * at the start, left pair and right pair a quarter of a lap later), to 2 * (margin + 2 * r) half a
+ * lap after.
  * <p>
- * The circle is the biggest one that keeps that largest distance within R (with
- * {@link #LINK_SLACK} metres to spare for the whole-metre positions of {@code Location}): a UAV that
- * covers as much of its cell as it can without losing its neighbours. It is tangent to both borders
- * its cell shares with its neighbours, {@code searcher_border_margin} metres away from them, i.e.
- * <pre>r = (R - LINK_SLACK) / 4 - margin / 2</pre>
- * and its centre is {@code margin + r} away from both borders. All the searchers fly at the
- * speed of their hosts (every searcher must declare the same one), so a lap takes 2 * PI * r / speed.
+ * Neighbours need NOT stay in reach of each other: they talk while they are close (within the
+ * searchers' communication radius R, see {@link #getContactFraction()}), then move apart to cover
+ * their own cells, and meet again a lap later - so the size of a circle comes from the cell alone and
+ * is independent of the other searchers and of R. It is the biggest circle that fits the cell, i.e.
+ * concentric with it and {@code searcher_border_margin} metres from all four of its borders,
+ * <pre>r = cell size / 2 - margin</pre>
+ * or the one {@code searcher_circle_radius} asks for (at most that big), tangent to the two borders
+ * the cell shares with its neighbours. Either way the centre is {@code margin + r} away from those
+ * borders. All the searchers fly at the speed of their hosts (every searcher must declare the same
+ * one), so a lap takes 2 * PI * r / speed.
  */
 public final class SearcherGrid {
-    /** Metres the farthest two neighbouring searchers are kept inside the communication radius, for the rounding of positions. */
-    static final double LINK_SLACK = 2.0;
-
     /** The cells, row by row from the top (north) left: index = 2 * row + column. */
     private static final String[] CELL_NAMES = {"top-left", "top-right", "bottom-left", "bottom-right"};
 
@@ -74,12 +74,12 @@ public final class SearcherGrid {
 
     /**
      * Builds the grid from the settings: the searcher hosts of edge_devices.xml (see
-     * {@link SimSettings#getHostRole(int)}), the map bounds, searcher_grid_cells and
-     * searcher_border_margin.
+     * {@link SimSettings#getHostRole(int)}), the map bounds, searcher_grid_cells,
+     * searcher_border_margin and searcher_circle_radius.
      *
      * @throws IllegalArgumentException if the settings cannot form a grid: not 4 cells, not exactly
-     *         one searcher in each cell, searchers that differ in speed or communication radius, or a
-     *         communication radius too small for the margin
+     *         one searcher in each cell, searchers that differ in speed or communication radius, or
+     *         a margin or circle radius that leaves no circle that fits a cell
      */
     public static SearcherGrid fromSettings() {
         SimSettings settings = SimSettings.getInstance();
@@ -137,11 +137,23 @@ public final class SearcherGrid {
 
         double cellSize = Math.min((east - west) / 2, (north - south) / 2);
         double margin = settings.getSearcherBorderMargin();
+        if (margin <= 0)
+            throw new IllegalArgumentException("searcher_border_margin must be above 0: neighbours pass each other twice that far apart");
         int communicationRadius = radii.get(0);
-        double circleRadius = Math.min((communicationRadius - LINK_SLACK) / 4 - margin / 2, (cellSize - margin) / 2);
-        if (circleRadius < 1)
-            throw new IllegalArgumentException("a searcher communication radius of " + communicationRadius + " m leaves no circle to fly with a searcher_border_margin of "
-                    + margin + " m (the circle's radius would be " + circleRadius + " m)");
+        if (2 * margin > communicationRadius)
+            throw new IllegalArgumentException("a searcher_border_margin of " + margin + " m keeps neighbours " + 2 * margin
+                    + " m apart at their closest, farther than their communication radius of " + communicationRadius
+                    + " m: they would never be able to talk to each other");
+        // The circle of a searcher only has to fit its own cell: concentric with it, margin m from every border
+        double biggestRadius = cellSize / 2 - margin;
+        double requestedRadius = settings.getSearcherCircleRadius();
+        double circleRadius = requestedRadius > 0 ? requestedRadius : biggestRadius;
+        if (biggestRadius < 1)
+            throw new IllegalArgumentException("a searcher_border_margin of " + margin + " m leaves no circle to fly in a cell of "
+                    + cellSize + " m");
+        if (circleRadius < 1 || circleRadius > biggestRadius)
+            throw new IllegalArgumentException("a searcher_circle_radius of " + requestedRadius + " m does not fit a cell of " + cellSize
+                    + " m with a searcher_border_margin of " + margin + " m (at most " + biggestRadius + " m)");
 
         return new SearcherGrid(midX, midY, margin, circleRadius, communicationRadius, speeds.get(0), cellOfHost);
     }
@@ -169,6 +181,26 @@ public final class SearcherGrid {
     /** @return the largest distance (m) two neighbouring searchers ever have */
     public double getMaxNeighbourDistance() {
         return 2 * (margin + 2 * circleRadius);
+    }
+
+    /** @return the smallest distance (m) two neighbouring searchers ever have: where they pass each other */
+    public double getMinNeighbourDistance() {
+        return 2 * margin;
+    }
+
+    /**
+     * @return the share (0..1) of a lap two neighbouring searchers are within the communication radius
+     *         of each other - once a lap, around the moment they pass each other. Their distance is
+     *         2 * (margin + r * (1 - cos(angle))), which is within R for angles up to
+     *         acos(1 - (R / 2 - margin) / r).
+     */
+    public double getContactFraction() {
+        double x = (communicationRadius / 2 - margin) / circleRadius;
+        if (x <= 0)
+            return 0.0;
+        if (x >= 2)
+            return 1.0;
+        return Math.acos(1 - x) / Math.PI;
     }
 
     /** @return the name of the cell the searcher with this host id flies in, e.g. "top-left" */
