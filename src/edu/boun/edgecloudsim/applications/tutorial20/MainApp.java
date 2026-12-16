@@ -24,18 +24,21 @@
 // 4) Print total elapsed time
 
 // ONAT: tutorial20 is the first step of the combined experiments: the UAV MOBILITY of a swarm
-// with SEARCHER UAVs. The swarm (edge_devices.xml) has 16 UAVs: one searcher per cell of a grid
-// of 4 equal cells (the map's quadrants; searcher_grid_cells in default_config.properties)
-// and workers - the searchers are weaker (less compute and RAM) but faster, and only search for
-// events (added later on) and inform the other UAVs. Each searcher flies a circle for the whole
-// run, as big as its cell allows, mirroring its neighbours (clockwise / counter-clockwise): they
-// talk when they pass each other next to the border they share, then move apart to cover their
-// own cells (SearcherUAVMobility/SearcherGrid, swept via uav_mobility_options - currently
-// SEARCHER_GRID). The workers stay where they start for now; there is no task
-// partitioning, no SAR user and no event yet.
-// Users and requests are tutorial17's: a plain random walk (tutorial6's SampleMobilityModel) and
-// the 4 applications of applications.xml, whose 4 services the workers host as chosen by
-// service_placement_policies.
+// with SEARCHER UAVs and COMPUTE UAVs. The swarm (edge_devices.xml) has 16 UAVs: one searcher per
+// cell of a grid of 4 equal cells (the map's quadrants; searcher_grid_cells in
+// default_config.properties) and 12 compute UAVs - the searchers are weaker (less compute and RAM)
+// but faster, and only search for events (added later on) and inform the compute UAVs. Each
+// searcher flies a circle for the whole run, as big as its cell allows, mirroring its neighbours
+// (clockwise / counter-clockwise): they talk when they pass each other next to the border they
+// share, then move apart to cover their own cells (SwarmUAVMobility/SearcherGrid, swept via
+// uav_mobility_options - currently SEARCHER_GRID). The compute UAVs move by
+// compute_uav_mobility_policy (LOCAL_FORCE: follow the users they see, repel each other) knowing
+// only the compute UAVs within their communication radius, and never see the searchers. There is
+// no task partitioning, no SAR user and no event yet.
+// Users and requests are tutorial8's basic ones: a plain random walk (tutorial6's SampleMobilityModel)
+// and the TEXT_MESSAGE / PHOTO_MESSAGE applications of applications.xml, hosted by every compute UAV
+// (service_placement_policies=ALL). The heavier services (e.g. the layers of a language model) come
+// later with service placement.
 
 package edu.boun.edgecloudsim.applications.tutorial20;
 
@@ -53,7 +56,7 @@ import edu.boun.edgecloudsim.core.SimManager;
 import edu.boun.edgecloudsim.core.SimSettings;
 import edu.boun.edgecloudsim.edge_server.uav.ServicePlacementPolicy;
 import edu.boun.edgecloudsim.mobility.uav.SearcherGrid;
-import edu.boun.edgecloudsim.mobility.uav.SearcherUAVMobility;
+import edu.boun.edgecloudsim.mobility.uav.SwarmUAVMobility;
 import edu.boun.edgecloudsim.utils.SimLogger;
 import edu.boun.edgecloudsim.utils.SimUtils;
 
@@ -118,11 +121,16 @@ public class MainApp {
 
         // Fail before any scenario runs rather than part way through the sweep
         for (String uavMobilityOption : SS.getUAVMobilityOptions()) {
-            if (!SearcherUAVMobility.isSupportedPolicy(uavMobilityOption)) {
-                SimLogger.printLine("unknown UAV mobility policy '" + uavMobilityOption
-                        + "' (supported: " + SearcherUAVMobility.SUPPORTED_POLICIES + ")");
+            if (!SwarmUAVMobility.isSupportedSearcherPolicy(uavMobilityOption)) {
+                SimLogger.printLine("unknown searcher UAV mobility policy '" + uavMobilityOption
+                        + "' (supported: " + SwarmUAVMobility.SUPPORTED_SEARCHER_POLICIES + ")");
                 System.exit(0);
             }
+        }
+        if (!SwarmUAVMobility.isSupportedComputePolicy(SS.getComputeUavMobilityPolicy())) {
+            SimLogger.printLine("unknown compute UAV mobility policy '" + SS.getComputeUavMobilityPolicy()
+                    + "' (supported: " + SwarmUAVMobility.SUPPORTED_COMPUTE_POLICIES + ")");
+            System.exit(0);
         }
         try {
             SearcherGrid.fromSettings();

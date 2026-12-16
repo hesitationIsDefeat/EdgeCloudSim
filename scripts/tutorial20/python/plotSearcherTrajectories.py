@@ -49,15 +49,16 @@ def plot_searcher_trajectories(scenario=None, num_devices=None, iteration=1, dur
 
     fig, (ax_map, ax_dist) = plt.subplots(1, 2, figsize=(14, 6.5), gridspec_kw={'width_ratios': [1, 1]})
 
-    # ---- map: cell borders, workers, searcher paths ----
+    # ---- map: cell borders, compute UAVs, searcher paths ----
     ax_map.axvline(mid_x, color='gray', linestyle='--', linewidth=1)
     ax_map.axhline(mid_y, color='gray', linestyle='--', linewidth=1)
     for worker in workers:
-        rows = data[data['uav_id'] == worker['id']]
+        rows = data[data['uav_id'] == worker['id']].sort_values('time')
         if not rows.empty:
+            ax_map.plot(rows['x'], rows['y'], '-', color='dimgray', linewidth=0.8, alpha=0.6, zorder=2)
             ax_map.scatter(rows['x'].iloc[0], rows['y'].iloc[0], marker='^', s=45, color='lightgray',
-                           edgecolors='black', linewidths=0.5, zorder=2,
-                           label='Workers (stay put)' if worker is workers[0] else None)
+                           edgecolors='black', linewidths=0.5, zorder=3,
+                           label='Compute UAVs (triangle = first position, line = path)' if worker is workers[0] else None)
 
     positions = {}
     for searcher in searchers:
@@ -123,7 +124,7 @@ def _parse_args():
     config = get_configuration()
     parser = argparse.ArgumentParser(description='Plot the paths of the searcher UAVs and the distances between neighbouring searchers.')
     parser.add_argument('--scenario', default=None, choices=config['scenario_types'],
-                        help='Run to plot, written <MOBILITY>_<PLACEMENT> (e.g. SEARCHER_GRID_SINGLE). Default: the first one.')
+                        help='Run to plot, written <MOBILITY>_<PLACEMENT> (e.g. SEARCHER_GRID_ALL). Default: the first one.')
     parser.add_argument('--num-devices', type=int, default=None,
                         help="Number of mobile devices of the run to read (the searchers do not depend on it). Default: min_devices.")
     parser.add_argument('--iteration', type=int, default=1, help='Simulation iteration (ite<N>) to plot.')

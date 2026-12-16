@@ -150,6 +150,20 @@ public class UAV extends EdgeHost {
         return this.communicationRadius;
     }
 
+    /**
+     * @return how far (m) this UAV and the other one can talk to each other: both radios have to reach,
+     * so the shorter of their two communication radii (a searcher's 300 m limits a link to a compute UAV
+     * that reaches 500 m, which is what the compute UAVs use among themselves)
+     */
+    public int getLinkRadius(UAV other) {
+        return Math.min(this.communicationRadius, other.communicationRadius);
+    }
+
+    /** @return true if the other UAV is close enough for the two to talk to each other (see {@link #getLinkRadius}) */
+    public boolean isInCommunicationRange(UAV other) {
+        return SimUtils.getEuclideanDistance(this.getLocation(), other.getLocation()) <= getLinkRadius(other);
+    }
+
     /** @return the distance (m) up to which this UAV detects events, 0 if it cannot */
     public int getSensingRadius() {
         return this.sensingRadius;

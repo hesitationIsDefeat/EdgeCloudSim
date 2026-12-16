@@ -1,7 +1,7 @@
 /*
  * Title:        EdgeCloudSim - Searcher UAV grid
  *
- * Description:  The geometry of the circles the searcher UAVs fly, see {@link SearcherUAVMobility}.
+ * Description:  The geometry of the circles the searcher UAVs fly, see {@link SwarmUAVMobility}.
  *
  * Licence:      GPL - http://www.gnu.org/copyleft/gpl.html
  */

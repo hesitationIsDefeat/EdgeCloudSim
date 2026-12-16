@@ -14,6 +14,7 @@ import edu.boun.edgecloudsim.applications.tutorial6.SampleMobilityModel;
 import edu.boun.edgecloudsim.cloud_server.CloudServerManager;
 import edu.boun.edgecloudsim.cloud_server.DefaultCloudServerManager;
 import edu.boun.edgecloudsim.core.ScenarioFactory;
+import edu.boun.edgecloudsim.core.SimSettings;
 import edu.boun.edgecloudsim.edge_client.DefaultMobileDeviceManager;
 import edu.boun.edgecloudsim.edge_client.MobileDeviceManager;
 import edu.boun.edgecloudsim.edge_client.mobile_processing_unit.DefaultMobileServerManager;
@@ -23,7 +24,7 @@ import edu.boun.edgecloudsim.edge_orchestrator.uav.UAVEdgeOrchestrator;
 import edu.boun.edgecloudsim.edge_server.EdgeServerManager;
 import edu.boun.edgecloudsim.edge_server.uav.ServicePlacementPolicy;
 import edu.boun.edgecloudsim.mobility.MobilityModel;
-import edu.boun.edgecloudsim.mobility.uav.SearcherUAVMobility;
+import edu.boun.edgecloudsim.mobility.uav.SwarmUAVMobility;
 import edu.boun.edgecloudsim.mobility.uav.UAVMobilityModel;
 import edu.boun.edgecloudsim.network.NetworkModel;
 import edu.boun.edgecloudsim.network.uav.UAVNetworkModel;
@@ -33,8 +34,8 @@ import edu.boun.edgecloudsim.task_generator.LoadGeneratorModel;
 /**
  * Scenario factory for tutorial20: tutorial17's scenario (random-walk users, 4 applications of 4
  * services, services placed on the UAVs by a {@link ServicePlacementPolicy}) with a swarm of
- * searcher UAVs and worker UAVs in which the searchers fly the circles of
- * {@link SearcherUAVMobility} and the workers stay where they start.
+ * searcher UAVs and compute UAVs, moved by {@link SwarmUAVMobility}: the searchers fly circles, the
+ * compute UAVs move by the compute policy (LOCAL_FORCE) knowing only the compute UAVs they can talk to.
  */
 public class SampleScenarioFactory implements ScenarioFactory {
 	private final int numOfMobileDevices;
@@ -104,11 +105,11 @@ public class SampleScenarioFactory implements ScenarioFactory {
 
 	/**
 	 * Creates the UAV mobility model.
-	 * @return SearcherUAVMobility running the swept policy
+	 * @return SwarmUAVMobility running the swept searcher policy and the configured compute UAV policy
 	 */
 	@Override
 	public UAVMobilityModel getEdgeMobilityModel() {
-		return new SearcherUAVMobility(uavMobilityOption);
+		return new SwarmUAVMobility(uavMobilityOption, SimSettings.getInstance().getComputeUavMobilityPolicy());
 	}
 
 	/**

@@ -21,9 +21,10 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
     """
     Generates a video of the simulation to check the UAV mobility by eye: the heat map of the users'
     positions, with the searcher UAVs (a star each, in the color of its cell, with its sensing radius (shaded
-    disc), its communication radius (dotted circle) and the path of the last `trail` seconds), the workers
-    (triangles) and a line between every two neighbouring searchers - thick and green while they are within
-    communication range of each other (around the moment they pass each other), thin and red when not.
+    disc), its communication radius (dotted circle) and the path of the last `trail` seconds), the compute
+    UAVs (triangles, each with its service radius as a dotted circle and its own path) and a line between every
+    two neighbouring searchers - thick and green while they are within communication range of each other
+    (around the moment they pass each other), thin and red when not.
 
     The frames are `frame_step` seconds apart (the UAV log has a position per second and a searcher
     flies a lap in ~20 s, so a frame every few seconds would not show the circles); the users are
@@ -94,7 +95,13 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
     worker_ids = [w['id'] for w in workers]
     worker_scatter = ax.scatter(uav_x.iloc[first][worker_ids], uav_y.iloc[first][worker_ids], marker='^', s=60,
                                 color='lightgray', edgecolors='black', linewidths=0.6, zorder=3,
-                                label=f'Workers ({len(workers)})')
+                                label=f'Compute UAVs ({len(workers)})')
+    # What a compute UAV sees: the users within its service radius (dotted circle), and its path of the last `trail` seconds
+    worker_circle = {w['id']: Circle((0, 0), w['service_radius'], fill=False, edgecolor='dimgray', linestyle=':',
+                                     linewidth=0.8, alpha=0.5, zorder=2) for w in workers}
+    for circle in worker_circle.values():
+        ax.add_patch(circle)
+    worker_trail = {w['id']: ax.plot([], [], '-', color='dimgray', linewidth=0.9, alpha=0.6, zorder=3)[0] for w in workers}
 
     star, radius_circle, sensing_disc, trail_line = {}, {}, {}, {}
     for s in searchers:
@@ -134,8 +141,11 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
         im.set_data(heatmap_at(time))
         worker_scatter.set_offsets(np.column_stack([uav_x.iloc[row][worker_ids], uav_y.iloc[row][worker_ids]]))
 
-        # The trail is the searcher's logged positions of the last `trail` seconds
+        # The trail is the logged positions of the last `trail` seconds
         trail_rows = np.flatnonzero((uav_times >= time - trail) & (uav_times <= uav_times[row]))
+        for w in workers:
+            worker_circle[w['id']].center = (uav_x.iloc[row][w['id']], uav_y.iloc[row][w['id']])
+            worker_trail[w['id']].set_data(uav_x.iloc[trail_rows][w['id']], uav_y.iloc[trail_rows][w['id']])
         for s in searchers:
             x, y = uav_x.iloc[row][s['id']], uav_y.iloc[row][s['id']]
             star[s['id']].set_data([x], [y])
@@ -146,7 +156,7 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
         in_contact = 0
         for line, (a, b) in zip(link_line, links):
             xa, ya, xb, yb = uav_x.iloc[row][a['id']], uav_y.iloc[row][a['id']], uav_x.iloc[row][b['id']], uav_y.iloc[row][b['id']]
-            in_range = np.hypot(xa - xb, ya - yb) <= max(a['communication_radius'], b['communication_radius'])
+            in_range = np.hypot(xa - xb, ya - yb) <= min(a['communication_radius'], b['communication_radius'])
             line.set_data([xa, xb], [ya, yb])
             line.set_color(LINK_UP_COLOR if in_range else LINK_DOWN_COLOR)
             line.set_linestyle('-' if in_range else '--')
@@ -156,7 +166,7 @@ def generate_user_location_heatmap_video(scenario=None, num_devices=None, iterat
             in_contact += in_range
         title.set_text(f'{scenario} (t = {time:.0f} s)\nneighbour links in range: {in_contact} of {len(links)}')
         return [im, worker_scatter, title, *star.values(), *radius_circle.values(), *sensing_disc.values(),
-                *trail_line.values(), *link_line]
+                *worker_circle.values(), *worker_trail.values(), *trail_line.values(), *link_line]
 
     if not animation.writers.is_available('ffmpeg'):
         print("Error: the ffmpeg binary is needed to write the video (e.g. brew install ffmpeg) - nothing was written")
@@ -179,7 +189,7 @@ def _parse_args():
     parser = argparse.ArgumentParser(
         description='Generate a video of the UAVs (searcher circles, links) over the users heat map to check the UAV mobility.')
     parser.add_argument('--scenario', default=None, choices=config['scenario_types'],
-                        help='Run to visualize, written <MOBILITY>_<PLACEMENT> (e.g. SEARCHER_GRID_SINGLE). '
+                        help='Run to visualize, written <MOBILITY>_<PLACEMENT> (e.g. SEARCHER_GRID_ALL). '
                              'If omitted, a video is generated for every scenario of config.py.')
     parser.add_argument('--num-devices', type=int, nargs='+', default=None,
                         help="Number(s) of mobile devices of the simulation to visualize. "

@@ -10,7 +10,7 @@
  * ServicePlacementPolicy (see default_config.properties' service_placement_policies)
  * and handed to the UAV when it is created.
  * ONAT: tutorial20's swarm has SEARCHER UAVs next to the workers (edge_devices.xml's <role>): a
- * searcher is placed by the mobility model (SearcherUAVMobility) at the start of the simulation, so
+ * searcher is placed by the mobility model (SwarmUAVMobility) at the start of the simulation, so
  * it gets no random offset from its datacenter here, and - since it serves no user and never has
  * a task - it is left out of the average VM utilization.
  * 
@@ -286,7 +286,7 @@ public class SampleEdgeServerManager extends EdgeServerManager{
 			// multiple cluster centers at the exact same point, so only one ever attracts
 			// any devices and its co-located siblings sit frozen at the start corner for
 			// the whole simulation. Mirrors DefaultEdgeServerManager's existing approach.
-			// A searcher is not jittered: SearcherUAVMobility puts it on its circle at time 0.
+			// A searcher is not jittered: SwarmUAVMobility puts it on its circle at time 0.
 			double angle = SimUtils.RNG.nextDouble() * 2 * Math.PI;
 			double dist = host.isSearcher() ? 0 : SimUtils.RNG.nextDouble() * HOST_POSITION_OFFSET_RANGE;
 			int hostX = x_pos + (int) Math.round(dist * Math.cos(angle));

@@ -222,7 +222,7 @@ public class UAVNetworkModel extends NetworkModel {
 
     /**
      * The delay to move a payload from one UAV to another over their radios: the two must be within
-     * the longer communication radius of the two (otherwise {@link #NO_LINK}), the bandwidth falls with their distance
+     * the shorter communication radius of the two (otherwise {@link #NO_LINK}), the bandwidth falls with their distance
      * from uav_bandwidth like a user's does from wlan_bandwidth, and the transfer queues behind
      * whatever else both radios are sending - users' payloads included - and is slowed by their load.
      */
@@ -235,9 +235,9 @@ public class UAVNetworkModel extends NetworkModel {
         if (sourceHostId == destHostId)
             return 0.0;
 
-        // ONAT: the link is as long as the longer communication radius of its two ends - a UAV that
-        // reaches far (a searcher) can talk to one that reaches less (a worker) when it is within its range
-        int linkRadius = Math.max(((UAV) source).getCommunicationRadius(), ((UAV) dest).getCommunicationRadius());
+        // ONAT: both radios have to reach, so the link is as long as the shorter communication radius of its
+        // two ends (see UAV.getLinkRadius()): a searcher's 300 m limits its link to a compute UAV that reaches 500 m
+        int linkRadius = ((UAV) source).getLinkRadius((UAV) dest);
         double distance = SimUtils.getEuclideanDistance(((UAV) source).getLocation(), ((UAV) dest).getLocation());
         if (distance > linkRadius)
             return NO_LINK;

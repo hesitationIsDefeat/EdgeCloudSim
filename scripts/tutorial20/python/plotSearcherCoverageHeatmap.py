@@ -118,7 +118,7 @@ def _parse_args():
     config = get_configuration()
     parser = argparse.ArgumentParser(description='Heat map of how long every point of the map is in sensing range of the searcher UAVs, and of the waits in between.')
     parser.add_argument('--scenario', default=None, choices=config['scenario_types'],
-                        help='Run to plot, written <MOBILITY>_<PLACEMENT> (e.g. SEARCHER_GRID_SINGLE). Default: the first one.')
+                        help='Run to plot, written <MOBILITY>_<PLACEMENT> (e.g. SEARCHER_GRID_ALL). Default: the first one.')
     parser.add_argument('--num-devices', type=int, default=None,
                         help="Number of mobile devices of the run to read (the searchers do not depend on it). Default: min_devices.")
     parser.add_argument('--iteration', type=int, default=1, help='Simulation iteration (ite<N>) to plot.')

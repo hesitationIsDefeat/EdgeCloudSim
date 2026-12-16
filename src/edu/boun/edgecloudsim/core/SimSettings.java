@@ -314,15 +314,21 @@ public class SimSettings {
 	/** ONAT: a UAV that serves the users' tasks (the default role). */
 	public static final String UAV_ROLE_WORKER = "WORKER";
 	/** ONAT: a UAV that only searches for events and informs the other UAVs about them: it runs no
-	 * services and serves no users (see mobility/uav/SearcherUAVMobility). */
+	 * services and serves no users (see mobility/uav/SwarmUAVMobility). */
 	public static final String UAV_ROLE_SEARCHER = "SEARCHER";
 
-	// ONAT: the searcher UAVs' grid (see SearcherUAVMobility): the number of equal cells the map is
+	// ONAT: the searcher UAVs' grid (see SwarmUAVMobility): the number of equal cells the map is
 	// divided into, one searcher per cell, how far from the borders of its cell a searcher keeps its
 	// circle (m), and the radius of that circle (m, 0 = the biggest one that fits the cell)
 	private int SEARCHER_GRID_CELLS = 4;
 	private double SEARCHER_BORDER_MARGIN = 10.0;
 	private double SEARCHER_CIRCLE_RADIUS = 0.0;
+	// ONAT: how the compute UAVs (every UAV that is not a searcher) move: NO or LOCAL_FORCE (see
+	// SwarmUAVMobility). NO by default, so a scenario that does not set it keeps them still.
+	private String COMPUTE_UAV_MOBILITY_POLICY = "NO";
+	// ONAT: strength of the inverse-square repulsion between compute UAVs under LOCAL_FORCE, in metres at a
+	// distance of 1 m (local_force_repulsion_gain) - the value of BasicUAVMobility's LOCAL_FORCE by default
+	private double LOCAL_FORCE_REPULSION_GAIN = 20000.0;
 
 	// ONAT: UAV link congestion (see UAVNetworkModel), all defaulted to "off" so a scenario that
 	// does not set network_congestion is unaffected.
@@ -477,7 +483,7 @@ public class SimSettings {
 			SERVICE_DEMAND_WINDOW = Double.parseDouble(prop.getProperty("service_demand_window", "60").trim()); //seconds
 			SERVICE_DEMAND_LOOKAHEAD = Double.parseDouble(prop.getProperty("service_demand_lookahead", "0").trim()); //seconds
 
-			// ONAT: searcher UAVs' grid (tutorial20+) - see SearcherUAVMobility
+			// ONAT: searcher UAVs' grid (tutorial20+) - see SwarmUAVMobility
 			SEARCHER_GRID_CELLS = Integer.parseInt(prop.getProperty("searcher_grid_cells", "4").trim());
 			SEARCHER_BORDER_MARGIN = Double.parseDouble(prop.getProperty("searcher_border_margin", "10").trim()); //meters
 			if (SEARCHER_BORDER_MARGIN < 0)
@@ -485,6 +491,10 @@ public class SimSettings {
 			SEARCHER_CIRCLE_RADIUS = Double.parseDouble(prop.getProperty("searcher_circle_radius", "0").trim()); //meters
 			if (SEARCHER_CIRCLE_RADIUS < 0)
 				throw new IllegalArgumentException("searcher_circle_radius must not be negative, got " + SEARCHER_CIRCLE_RADIUS);
+			COMPUTE_UAV_MOBILITY_POLICY = prop.getProperty("compute_uav_mobility_policy", "NO").trim().toUpperCase();
+			LOCAL_FORCE_REPULSION_GAIN = Double.parseDouble(prop.getProperty("local_force_repulsion_gain", "20000").trim());
+			if (LOCAL_FORCE_REPULSION_GAIN < 0)
+				throw new IllegalArgumentException("local_force_repulsion_gain must not be negative, got " + LOCAL_FORCE_REPULSION_GAIN);
 
 			// ONAT: UAV link congestion - see getNetworkCongestion() and UAVNetworkModel
 			String congestionMode = prop.getProperty("network_congestion", "OFF").trim().toUpperCase();
@@ -945,7 +955,7 @@ public class SimSettings {
     }
 
     /** ONAT: the number of equal cells the map is divided into for the searcher UAVs, one searcher
-     * per cell (searcher_grid_cells, default 4) - see mobility/uav/SearcherUAVMobility. */
+     * per cell (searcher_grid_cells, default 4) - see mobility/uav/SwarmUAVMobility. */
     public int getSearcherGridCells()
     {
         return SEARCHER_GRID_CELLS;
@@ -964,6 +974,21 @@ public class SimSettings {
     public double getSearcherCircleRadius()
     {
         return SEARCHER_CIRCLE_RADIUS;
+    }
+
+    /** ONAT: how the compute UAVs move (compute_uav_mobility_policy: NO, the default, or LOCAL_FORCE) -
+     * see mobility/uav/SwarmUAVMobility. */
+    public String getComputeUavMobilityPolicy()
+    {
+        return COMPUTE_UAV_MOBILITY_POLICY;
+    }
+
+    /** ONAT: the strength of the inverse-square repulsion between compute UAVs under LOCAL_FORCE, in metres
+     * at a distance of 1 m (local_force_repulsion_gain, default 20000, BasicUAVMobility's value) - see
+     * mobility/uav/LocalForcePolicy. */
+    public double getLocalForceRepulsionGain()
+    {
+        return LOCAL_FORCE_REPULSION_GAIN;
     }
 
     /**

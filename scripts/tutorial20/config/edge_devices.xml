@@ -11,25 +11,30 @@
                            4 = the quadrants); the cell of a searcher is the one its datacenter is in.
            <speed>         the UAV's speed in m/s (default 15). All searchers must have the same one.
            <service_radius> m: how far the UAV reaches a USER (default 100).
-           <communication_radius> m: how far the UAV reaches another UAV (default: the service radius). A link
-                           between two UAVs is as long as the longer one of their two. All searchers must
-                           have the same one. Neighbouring searchers are within it only around the moment they
-                           pass each other, once a lap (see SearcherGrid.getContactFraction()).
+           <communication_radius> m: how far the UAV reaches another UAV (default: the service radius). Both
+                           radios have to reach, so a link between two UAVs is as long as the SHORTER of
+                           their two: 300 m between any two UAVs here (searcher - searcher, searcher - compute
+                           UAV and compute UAV - compute UAV). All searchers must have the same one.
+                           Neighbouring searchers are within it only around the moment they pass each other,
+                           once a lap (see SearcherGrid.getContactFraction()); a compute UAV knows only the
+                           compute UAVs within it (see SwarmUAVMobility).
            <sensing_radius> m: how far the UAV detects events (default 0: it senses nothing). Events are not
                            in the simulation yet, so it is only used by the plots.
            <altitude>      m: the height the UAV flies at (informational). Every radius above is a distance on
                            the map (a ground distance), so the altitude takes part in no distance.
          WORKERS (3 per datacenter, the "computer" UAVs) carry a Jetson Orin NX 16GB: 8 cores, 5000 MIPS per
          core, 16 GB RAM; their VM has 1 core, 2500 MIPS and 8000 MB. They fly at 50 m, at the default speed
-         and reach users up to 120 m.
+         (15 m/s), reach users up to 120 m and the other UAVs up to 300 m; they move (see
+         default_config.properties' compute_uav_mobility_policy).
          SEARCHERS (1 per datacenter) carry a weaker Jetson Orin Nano 8GB: 6 cores, 3750 MIPS per core
          (the Nano's clock is 3/4 of the NX's), 8 GB RAM; their VM has 1 core, 1875 MIPS and 4000 MB -
          but they fly higher (100 m) and twice as fast (30 m/s), sense events up to 70 m and communicate
          with the other searchers and the workers up to 300 m.
-         No host declares a service_capability: which of applications.xml's 4 services (see their
+         No host declares a service_capability: which of applications.xml's services (see their
          service_index) each worker hosts is decided by the service placement policy of
          default_config.properties' service_placement_policies (see ServicePlacementPolicy), which
-         overrides any service_capability tag in this file. Searchers host none. A task can be rejected
+         overrides any service_capability tag in this file (ALL: every worker hosts the basic
+         TEXT_MESSAGE and PHOTO_MESSAGE services). Searchers host none. A task can be rejected
          (REJECTED_DUE_TO_VM_CAPACITY) if no worker hosting its service is within its service radius or
          every such worker is already at capacity. -->
     <datacenter arch="ARM" os="Linux" vmm="KVM">
@@ -69,6 +74,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -86,6 +92,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -103,6 +110,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -156,6 +164,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -173,6 +182,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -190,6 +200,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -243,6 +254,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -260,6 +272,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -277,6 +290,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -330,6 +344,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -347,6 +362,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
@@ -364,6 +380,7 @@
             <host>
                 <altitude>50</altitude>
                 <service_radius>120</service_radius>
+                <communication_radius>300</communication_radius>
                 <core>8</core>
                 <mips>5000</mips>
                 <ram>16384</ram>
